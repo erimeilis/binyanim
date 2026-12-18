@@ -1,0 +1,34 @@
+export type Binyan = 'paal' | 'nifal' | 'piel' | 'pual' | 'hifil' | 'hufal' | 'hitpael';
+export type Tense = 'present' | 'past' | 'future' | 'imperative' | 'infinitive';
+export type FormSlot = `${Exclude<Tense, 'infinitive'>}.${string}` | 'infinitive'; // e.g. 'past.1s', 'present.fp'
+export type PartKind = 'prefix' | 'pattern' | 'root' | 'suffix';
+export interface BreakdownPart { text: string; kind: PartKind; radical?: 1 | 2 | 3 | 4 }
+export type ChangeKind = 'dropped' | 'vowel-letter' | 'assimilated' | 'metathesis' | 'doubled';
+export interface RadicalChange { radical: 1 | 2 | 3 | 4; change: ChangeKind; noteIndex: number | null }
+export interface Breakdown { parts: BreakdownPart[]; changes: RadicalChange[] }
+export interface RootNote { text: string; radical: 1 | 2 | 3 | 4 | null }
+export interface FormView { slot: FormSlot; form: string; everyday: string; breakdown: Breakdown | null }
+export interface VerbView {
+  id: number;
+  binyan: Binyan;
+  voice: 'active' | 'passive';
+  slug: string;
+  lemma: string;
+  translation: string | null;
+  activeLemma: string | null;
+  activeTranslation: string | null;
+  sourceUrl: string;
+  forms: FormView[];
+}
+export interface RootView { key: string; root: string; radicals: string[]; notes: RootNote[]; verbs: VerbView[] }
+export interface RootListItem { key: string; root: string; binyanCount: number }
+export interface SearchHit {
+  key: string;
+  root: string;
+  binyan: Binyan;
+  verbId: number;
+  slug: string;
+  lemma: string;
+  translation: string | null;
+  matched: { kind: 'form' | 'root' | 'lemma' | 'translation'; slot?: FormSlot };
+}

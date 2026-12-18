@@ -1,0 +1,67 @@
+# Binyanim Explorer
+
+**Learn how Hebrew verb forms are built: root + binyan pattern + tense and person ending.**
+
+Binyanim Explorer is a website for Hebrew learners. It shows a root on the seven arms of the binyanim
+"menorah", says which binyanim the root uses, and explains how each conjugated form is made from the
+root letters, the binyan's pattern and the ending. It is not a mirror of Pealim: the conjugation
+tables are worked examples of the explanation. The site runs on a Cloudflare Worker with a React front end.
+
+Verb data comes from [Pealim](https://www.pealim.com). The forms are read from the `pealim` D1 database
+of the DikDuk project, read-only.
+
+---
+
+## Develop
+
+```bash
+npm install
+npm run db:migrate:local
+npm run sync -- --target=local --limit=50
+npm run dev
+```
+
+```bash
+npm test
+npm run typecheck
+```
+
+---
+
+## Sync
+
+`npm run sync` fills the site's database from Pealim data:
+
+1. Reads the verb entries from the `pealim` D1 with SELECT statements only.
+2. Fetches each Pealim verb page once and caches it.
+3. Builds a new data version and swaps it in.
+
+Flags:
+
+| Flag | Meaning |
+| --- | --- |
+| `--target=local\|remote` | Which `binyanim` database to write. Required. |
+| `--delay=ms` | Pause between Pealim page fetches. Default `3000`. |
+| `--limit=n` | Use only the first `n` entries. Allowed only with `--target=local` or `--dry-run`. |
+| `--dry-run` | Do everything except write. |
+
+Reading the `pealim` D1 goes through wrangler, so it needs Cloudflare credentials for the account that
+holds that database, e.g. `CLOUDFLARE_API_TOKEN`.
+
+---
+
+## Deploy
+
+Fill in the D1 `database_id` in `wrangler.jsonc` first, then:
+
+```bash
+npm run db:migrate:remote
+npm run sync -- --target=remote
+npm run deploy
+```
+
+---
+
+## License
+
+[GNU AGPL-3.0-or-later](LICENSE).

@@ -1,0 +1,14 @@
+{
+  "name": "binyanim",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-12-15",
+  "account_id": "50cf5c2857279036993226e8074087fe",
+  "assets": {
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/r/*"]
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "binyanim", "database_id": "20f1b702-45fe-4e6c-ae8a-9e7f40129b24", "migrations_dir": "migrations" }
+  ]
+}

@@ -1,0 +1,1130 @@
+[
+ {
+  "slug": "2-ledaber",
+  "root": "ד־ב־ר",
+  "translation": "to speak, to talk",
+  "sourceUrl": "https://www.pealim.com/dict/2-ledaber/",
+  "data": {
+   "word": "לדבר",
+   "lemma": "לְדַבֵּר",
+   "slug": "2-ledaber",
+   "translation": "to speak, to talk",
+   "root": "ד־ב־ר",
+   "isVerb": true,
+   "inflectionKind": "verb",
+   "voices": {
+    "active": {
+     "binyan": "Pi'el",
+     "forms": {
+      "present": {
+       "ms": "מְדַבֵּר",
+       "fs": "מְדַבֶּרֶת",
+       "mp": "מְדַבְּרִים",
+       "fp": "מְדַבְּרוֹת"
+      },
+      "past": {
+       "1s": "דִּבַּרְתִּי",
+       "1p": "דִּבַּרְנוּ",
+       "2ms": "דִּבַּרְתָּ",
+       "2fs": "דִּבַּרְתְּ",
+       "2mp": "דִּבַּרְתֶּם",
+       "2fp": "דִּבַּרְתֶּן",
+       "3ms": "דִּבֵּר",
+       "3fs": "דִּבְּרָה",
+       "3p": "דִּבְּרוּ"
+      },
+      "future": {
+       "1s": "אֲדַבֵּר",
+       "1p": "נְדַבֵּר",
+       "2ms": "תְּדַבֵּר",
+       "2fs": "תְּדַבְּרִי",
+       "2mp": "תְּדַבְּרוּ",
+       "2fp": "תְּדַבֵּרְנָה",
+       "3ms": "יְדַבֵּר",
+       "3fs": "תְּדַבֵּר",
+       "3mp": "יְדַבְּרוּ",
+       "3fp": "תְּדַבֵּרְנָה"
+      },
+      "imperative": {
+       "2ms": "דַּבֵּר!",
+       "2fs": "דַּבְּרִי!",
+       "2mp": "דַּבְּרוּ!",
+       "2fp": "דַּבֵּרְנָה!"
+      },
+      "infinitive": "לְדַבֵּר"
+     }
+    },
+    "passive": {
+     "binyan": "Pu'al",
+     "forms": {
+      "present": {
+       "ms": "מְדֻבָּר",
+       "fs": "מְדֻבֶּרֶת",
+       "mp": "מְדֻבָּרִים",
+       "fp": "מְדֻבָּרוֹת"
+      },
+      "past": {
+       "1s": "דֻּבַּרְתִּי",
+       "1p": "דֻּבַּרְנוּ",
+       "2ms": "דֻּבַּרְתָּ",
+       "2fs": "דֻּבַּרְתְּ",
+       "2mp": "דֻּבַּרְתֶּם",
+       "2fp": "דֻּבַּרְתֶּן",
+       "3ms": "דֻּבַּר",
+       "3fs": "דֻּבְּרָה",
+       "3p": "דֻּבְּרוּ"
+      },
+      "future": {
+       "1s": "אֲדֻבַּר",
+       "1p": "נְדֻבַּר",
+       "2ms": "תְּדֻבַּר",
+       "2fs": "תְּדֻבְּרִי",
+       "2mp": "תְּדֻבְּרוּ",
+       "2fp": "תְּדֻבַּרְנָה",
+       "3ms": "יְדֻבַּר",
+       "3fs": "תְּדֻבַּר",
+       "3mp": "יְדֻבְּרוּ",
+       "3fp": "תְּדֻבַּרְנָה"
+      },
+      "imperative": {
+       "2ms": "",
+       "2fs": "",
+       "2mp": "",
+       "2fp": ""
+      },
+      "infinitive": ""
+     }
+    }
+   },
+   "seeAlso": [
+    {
+     "label": "דְּבִיר",
+     "slug": "4277-dvir"
+    },
+    {
+     "label": "דָּבָר",
+     "slug": "6063-davar"
+    },
+    {
+     "label": "דֶּבֶר",
+     "slug": "8310-dever"
+    },
+    {
+     "label": "לְהִידָּבֵר",
+     "slug": "2499-lehidaver"
+    },
+    {
+     "label": "לְהַדְבִּיר",
+     "slug": "399-lehadbir"
+    },
+    {
+     "label": "לְהִידַּבֵּר",
+     "slug": "2500-lehidaber"
+    },
+    {
+     "label": "דּוֹבֵר",
+     "slug": "6178-dover"
+    },
+    {
+     "label": "דּוֹבֶרֶת",
+     "slug": "6179-doveret"
+    },
+    {
+     "label": "דִּיבּוּר",
+     "slug": "6000-dibur"
+    },
+    {
+     "label": "דִּיבֵּר",
+     "slug": "8032-diber"
+    },
+    {
+     "label": "הַדְבָּרָה",
+     "slug": "6418-hadbara"
+    },
+    {
+     "label": "הִידָּבְרוּת",
+     "slug": "4966-hidavrut"
+    },
+    {
+     "label": "מַדְבִּיר",
+     "slug": "6419-madbir"
+    },
+    {
+     "label": "מִדְבָּר",
+     "slug": "5299-midbar"
+    },
+    {
+     "label": "מְדַבֵּר",
+     "slug": "6180-medaber"
+    }
+   ],
+   "sourceUrl": "https://www.pealim.com/dict/2-ledaber/"
+  }
+ },
+ {
+  "slug": "1-lichtov",
+  "root": "כ־ת־ב",
+  "translation": "to write",
+  "sourceUrl": "https://www.pealim.com/dict/1-lichtov/",
+  "data": {
+   "word": "לכתוב",
+   "lemma": "לִכְתּוֹב",
+   "slug": "1-lichtov",
+   "translation": "to write",
+   "root": "כ־ת־ב",
+   "isVerb": true,
+   "inflectionKind": "verb",
+   "voices": {
+    "active": {
+     "binyan": null,
+     "forms": {
+      "present": {
+       "ms": "כּוֹתֵב",
+       "fs": "כּוֹתֶבֶת",
+       "mp": "כּוֹתְבִים",
+       "fp": "כּוֹתְבוֹת"
+      },
+      "past": {
+       "1s": "כָּתַבְתִּי",
+       "1p": "כָּתַבְנוּ",
+       "2ms": "כָּתַבְתָּ",
+       "2fs": "כָּתַבְתְּ",
+       "2mp": "כְּתַבְתֶּם",
+       "2fp": "כְּתַבְתֶּן",
+       "3ms": "כָּתַב",
+       "3fs": "כָּתְבָה",
+       "3p": "כָּתְבוּ"
+      },
+      "future": {
+       "1s": "אֶכְתֹּב",
+       "1p": "נִכְתֹּב",
+       "2ms": "תִּכְתֹּב",
+       "2fs": "תִּכְתְּבִי",
+       "2mp": "תִּכְתְּבוּ",
+       "2fp": "תִּכְתֹּבְנָה",
+       "3ms": "יִכְתֹּב",
+       "3fs": "תִּכְתֹּב",
+       "3mp": "יִכְתְּבוּ",
+       "3fp": "תִּכְתֹּבְנָה"
+      },
+      "imperative": {
+       "2ms": "כְּתֹב!",
+       "2fs": "כִּתְבִי!",
+       "2mp": "כִּתְבוּ!",
+       "2fp": "כְּתֹבְנָה!"
+      },
+      "infinitive": "לִכְתֹּב"
+     }
+    }
+   },
+   "seeAlso": [
+    {
+     "label": "הַכְתָּבָה",
+     "slug": "2884-hachtava"
+    },
+    {
+     "label": "הִתְכַּתְּבוּת",
+     "slug": "3016-hitkatvut"
+    },
+    {
+     "label": "כִּיתּוּב",
+     "slug": "8111-kituv"
+    },
+    {
+     "label": "כַּתָּב",
+     "slug": "6084-katav"
+    },
+    {
+     "label": "כְּתָב",
+     "slug": "3052-ktav"
+    },
+    {
+     "label": "לְהִיכָּתֵב",
+     "slug": "958-lehikatev"
+    },
+    {
+     "label": "לְכַתֵּב",
+     "slug": "2766-lechatev"
+    },
+    {
+     "label": "לְהַכְתִּיב",
+     "slug": "959-lehachtiv"
+    },
+    {
+     "label": "לְהִתְכַּתֵּב",
+     "slug": "960-lehitkatev"
+    },
+    {
+     "label": "כַּתָּבָה",
+     "slug": "3003-katava"
+    },
+    {
+     "label": "כַּתְבָן",
+     "slug": "3436-katvan"
+    },
+    {
+     "label": "כָּתוּב",
+     "slug": "4061-katuv"
+    },
+    {
+     "label": "כְּתוּבָּה",
+     "slug": "9167-ktuba"
+    },
+    {
+     "label": "כְּתוּבִיּוֹת",
+     "slug": "8825-ktuviyot"
+    },
+    {
+     "label": "כְּתוֹבֶת",
+     "slug": "3261-ktovet"
+    },
+    {
+     "label": "כְּתִיב",
+     "slug": "6194-ktiv"
+    },
+    {
+     "label": "כְּתִיבָה",
+     "slug": "2822-ktiva"
+    },
+    {
+     "label": "מִכְתָּב",
+     "slug": "3035-michtav"
+    },
+    {
+     "label": "תִּכְתּוֹבֶת",
+     "slug": "3250-tichtovet"
+    },
+    {
+     "label": "תַּכְתִּיב",
+     "slug": "3609-tachtiv"
+    }
+   ],
+   "sourceUrl": "https://www.pealim.com/dict/1-lichtov/"
+  }
+ },
+ {
+  "slug": "26-laalot",
+  "root": "ע־ל־ה",
+  "translation": "to rise, to ascend; to immigrate to Israel; to cost",
+  "sourceUrl": "https://www.pealim.com/dict/26-laalot/",
+  "data": {
+   "word": "לעלות",
+   "lemma": "לַעֲלוֹת",
+   "slug": "26-laalot",
+   "translation": "to rise, to ascend; to immigrate to Israel; to cost",
+   "root": "ע־ל־ה",
+   "isVerb": true,
+   "inflectionKind": "verb",
+   "voices": {
+    "active": {
+     "binyan": null,
+     "forms": {
+      "present": {
+       "ms": "עוֹלֶה",
+       "fs": "עוֹלָה",
+       "mp": "עוֹלִים",
+       "fp": "עוֹלוֹת"
+      },
+      "past": {
+       "1s": "עָלִיתִי",
+       "1p": "עָלִינוּ",
+       "2ms": "עָלִיתָ",
+       "2fs": "עָלִית",
+       "2mp": "עֲלִיתֶם",
+       "2fp": "עֲלִיתֶן",
+       "3ms": "עָלָה",
+       "3fs": "עָלְתָה",
+       "3p": "עָלוּ"
+      },
+      "future": {
+       "1s": "אֶעֱלֶה",
+       "1p": "נַעֲלֶה",
+       "2ms": "תַּעֲלֶה",
+       "2fs": "תַּעֲלִי",
+       "2mp": "תַּעֲלוּ",
+       "2fp": "תַּעֲלֶינָה",
+       "3ms": "יַעֲלֶה",
+       "3fs": "תַּעֲלֶה",
+       "3mp": "יַעֲלוּ",
+       "3fp": "תַּעֲלֶינָה"
+      },
+      "imperative": {
+       "2ms": "עֲלֵה!",
+       "2fs": "עֲלִי!",
+       "2mp": "עֲלוּ!",
+       "2fp": "עֲלֶינָה!"
+      },
+      "infinitive": "לַעֲלוֹת"
+     }
+    }
+   },
+   "seeAlso": [
+    {
+     "label": "הַעֲלָאָה",
+     "slug": "3385-haalaa"
+    },
+    {
+     "label": "לְמַעְלָה",
+     "slug": "4726-lemala"
+    },
+    {
+     "label": "מְעוּלֶּה",
+     "slug": "4171-meule"
+    },
+    {
+     "label": "מַעֲלָה",
+     "slug": "5751-maala"
+    },
+    {
+     "label": "מַעְלָה",
+     "slug": "5353-mala"
+    },
+    {
+     "label": "מַעֲלִית",
+     "slug": "7081-maalit"
+    },
+    {
+     "label": "נַעֲלֶה",
+     "slug": "3072-naale"
+    },
+    {
+     "label": "עִילּוּי",
+     "slug": "7211-iluy"
+    },
+    {
+     "label": "עַל",
+     "slug": "6012-al"
+    },
+    {
+     "label": "עָלֶה",
+     "slug": "4261-ale"
+    },
+    {
+     "label": "עָלוֹן",
+     "slug": "7774-alon"
+    },
+    {
+     "label": "עֲלוּת",
+     "slug": "4793-alut"
+    },
+    {
+     "label": "לְהַעֲלוֹת",
+     "slug": "3384-lehaalot"
+    },
+    {
+     "label": "לְהִתְעַלּוֹת",
+     "slug": "1496-lehitalot"
+    },
+    {
+     "label": "עֲלִיָּה",
+     "slug": "4792-aliya"
+    },
+    {
+     "label": "עֶלְיוֹן",
+     "slug": "5622-elyon"
+    },
+    {
+     "label": "עֶלְיוֹנוּת",
+     "slug": "5623-elyonut"
+    },
+    {
+     "label": "תְּעָלָה",
+     "slug": "9210-teala"
+    }
+   ],
+   "sourceUrl": "https://www.pealim.com/dict/26-laalot/"
+  }
+ },
+ {
+  "slug": "9-lashevet",
+  "root": "י־שׁ־ב",
+  "translation": "to sit, to settle",
+  "sourceUrl": "https://www.pealim.com/dict/9-lashevet/",
+  "data": {
+   "word": "לשבת",
+   "lemma": "לָשֶׁבֶת",
+   "slug": "9-lashevet",
+   "translation": "to sit, to settle",
+   "root": "י־שׁ־ב",
+   "isVerb": true,
+   "inflectionKind": "verb",
+   "voices": {
+    "active": {
+     "binyan": null,
+     "forms": {
+      "present": {
+       "ms": "יוֹשֵׁב",
+       "fs": "יוֹשֶׁבֶת",
+       "mp": "יוֹשְׁבִים",
+       "fp": "יוֹשְׁבוֹת"
+      },
+      "past": {
+       "1s": "יָשַׁבְתִּי",
+       "1p": "יָשַׁבְנוּ",
+       "2ms": "יָשַׁבְתָּ",
+       "2fs": "יָשַׁבְתְּ",
+       "2mp": "יְשַׁבְתֶּם",
+       "2fp": "יְשַׁבְתֶּן",
+       "3ms": "יָשַׁב",
+       "3fs": "יָשְׁבָה",
+       "3p": "יָשְׁבוּ"
+      },
+      "future": {
+       "1s": "אֵשֵׁב",
+       "1p": "נֵשֵׁב",
+       "2ms": "תֵּשֵׁב",
+       "2fs": "תֵּשְׁבִי",
+       "2mp": "תֵּשְׁבוּ",
+       "2fp": "תֵּשַׁבְנָה",
+       "3ms": "יֵשֵׁב",
+       "3fs": "תֵּשֵׁב",
+       "3mp": "יֵשְׁבוּ",
+       "3fp": "תֵּשַׁבְנָה"
+      },
+      "imperative": {
+       "2ms": "שֵׁב!",
+       "2fs": "שְׁבִי!",
+       "2mp": "שְׁבוּ!",
+       "2fp": "שֵׁבְנָה!"
+      },
+      "infinitive": "לָשֶׁבֶת"
+     }
+    }
+   },
+   "seeAlso": [
+    {
+     "label": "הִתְייַשְּׁבוּת",
+     "slug": "8534-hityashvut"
+    },
+    {
+     "label": "יוֹשֵׁב",
+     "slug": "5985-yoshev"
+    },
+    {
+     "label": "יִישּׁוּב",
+     "slug": "2642-yishuv"
+    },
+    {
+     "label": "לְייַשֵּׁב",
+     "slug": "2456-leyashev"
+    },
+    {
+     "label": "לְהוֹשִׁיב",
+     "slug": "2457-lehoshiv"
+    },
+    {
+     "label": "לְהִתְייַשֵּׁב",
+     "slug": "2455-lehityashev"
+    },
+    {
+     "label": "יָשׁוּב",
+     "slug": "6424-yashuv"
+    },
+    {
+     "label": "יְשִׁיבָה",
+     "slug": "2820-yeshiva"
+    },
+    {
+     "label": "מוֹשָׁב",
+     "slug": "9310-moshav"
+    },
+    {
+     "label": "תּוֹשָׁב",
+     "slug": "5646-toshav"
+    }
+   ],
+   "sourceUrl": "https://www.pealim.com/dict/9-lashevet/"
+  }
+ },
+ {
+  "slug": "399-lehadbir",
+  "root": "ד־ב־ר",
+  "translation": "to vanquish, to exterminate",
+  "sourceUrl": "https://www.pealim.com/dict/399-lehadbir/",
+  "data": {
+   "word": "להדביר",
+   "lemma": "לְהַדְבִּיר",
+   "slug": "399-lehadbir",
+   "translation": "to vanquish, to exterminate",
+   "root": "ד־ב־ר",
+   "isVerb": true,
+   "inflectionKind": "verb",
+   "voices": {
+    "active": {
+     "binyan": "Hif'il",
+     "forms": {
+      "present": {
+       "ms": "מַדְבִּיר",
+       "fs": "מַדְבִּירָה",
+       "mp": "מַדְבִּירִים",
+       "fp": "מַדְבִּירוֹת"
+      },
+      "past": {
+       "1s": "הִדְבַּרְתִּי",
+       "1p": "הִדְבַּרְנוּ",
+       "2ms": "הִדְבַּרְתָּ",
+       "2fs": "הִדְבַּרְתְּ",
+       "2mp": "הִדְבַּרְתֶּם",
+       "2fp": "הִדְבַּרְתֶּן",
+       "3ms": "הִדְבִּיר",
+       "3fs": "הִדְבִּירָה",
+       "3p": "הִדְבִּירוּ"
+      },
+      "future": {
+       "1s": "אַדְבִּיר",
+       "1p": "נַדְבִּיר",
+       "2ms": "תַּדְבִּיר",
+       "2fs": "תַּדְבִּירִי",
+       "2mp": "תַּדְבִּירוּ",
+       "2fp": "תַּדְבֵּרְנָה",
+       "3ms": "יַדְבִּיר",
+       "3fs": "תַּדְבִּיר",
+       "3mp": "יַדְבִּירוּ",
+       "3fp": "תַּדְבֵּרְנָה"
+      },
+      "imperative": {
+       "2ms": "הַדְבֵּר!",
+       "2fs": "הַדְבִּירִי!",
+       "2mp": "הַדְבִּירוּ!",
+       "2fp": "הַדְבֵּרְנָה!"
+      },
+      "infinitive": "לְהַדְבִּיר"
+     }
+    },
+    "passive": {
+     "binyan": "Huf'al",
+     "forms": {
+      "present": {
+       "ms": "מֻדְבָּר",
+       "fs": "מֻדְבֶּרֶת",
+       "mp": "מֻדְבָּרִים",
+       "fp": "מֻדְבָּרוֹת"
+      },
+      "past": {
+       "1s": "הֻדְבַּרְתִּי",
+       "1p": "הֻדְבַּרְנוּ",
+       "2ms": "הֻדְבַּרְתָּ",
+       "2fs": "הֻדְבַּרְתְּ",
+       "2mp": "הֻדְבַּרְתֶּם",
+       "2fp": "הֻדְבַּרְתֶּן",
+       "3ms": "הֻדְבַּר",
+       "3fs": "הֻדְבְּרָה",
+       "3p": "הֻדְבְּרוּ"
+      },
+      "future": {
+       "1s": "אֻדְבַּר",
+       "1p": "נֻדְבַּר",
+       "2ms": "תֻּדְבַּר",
+       "2fs": "תֻּדְבְּרִי",
+       "2mp": "תֻּדְבְּרוּ",
+       "2fp": "תֻּדְבַּרְנָה",
+       "3ms": "יֻדְבַּר",
+       "3fs": "תֻּדְבַּר",
+       "3mp": "יֻדְבְּרוּ",
+       "3fp": "תֻּדְבַּרְנָה"
+      },
+      "imperative": {
+       "2ms": "",
+       "2fs": "",
+       "2mp": "",
+       "2fp": ""
+      },
+      "infinitive": ""
+     }
+    }
+   },
+   "seeAlso": [
+    {
+     "label": "דְּבִיר",
+     "slug": "4277-dvir"
+    },
+    {
+     "label": "דָּבָר",
+     "slug": "6063-davar"
+    },
+    {
+     "label": "דֶּבֶר",
+     "slug": "8310-dever"
+    },
+    {
+     "label": "לְהִידָּבֵר",
+     "slug": "2499-lehidaver"
+    },
+    {
+     "label": "לְדַבֵּר",
+     "slug": "2-ledaber"
+    },
+    {
+     "label": "לְהִידַּבֵּר",
+     "slug": "2500-lehidaber"
+    },
+    {
+     "label": "דּוֹבֵר",
+     "slug": "6178-dover"
+    },
+    {
+     "label": "דּוֹבֶרֶת",
+     "slug": "6179-doveret"
+    },
+    {
+     "label": "דִּיבּוּר",
+     "slug": "6000-dibur"
+    },
+    {
+     "label": "דִּיבֵּר",
+     "slug": "8032-diber"
+    },
+    {
+     "label": "הַדְבָּרָה",
+     "slug": "6418-hadbara"
+    },
+    {
+     "label": "הִידָּבְרוּת",
+     "slug": "4966-hidavrut"
+    },
+    {
+     "label": "מַדְבִּיר",
+     "slug": "6419-madbir"
+    },
+    {
+     "label": "מִדְבָּר",
+     "slug": "5299-midbar"
+    },
+    {
+     "label": "מְדַבֵּר",
+     "slug": "6180-medaber"
+    }
+   ],
+   "sourceUrl": "https://www.pealim.com/dict/399-lehadbir/"
+  }
+ },
+ {
+  "slug": "918-lehikanes",
+  "root": "כ־נ־ס",
+  "translation": "to enter",
+  "sourceUrl": "https://www.pealim.com/dict/918-lehikanes/",
+  "data": {
+   "word": "להיכנס",
+   "lemma": "לְהִיכָּנֵס",
+   "slug": "918-lehikanes",
+   "translation": "to enter",
+   "root": "כ־נ־ס",
+   "isVerb": true,
+   "inflectionKind": "verb",
+   "voices": {
+    "active": {
+     "binyan": null,
+     "forms": {
+      "present": {
+       "ms": "נִכְנָס",
+       "fs": "נִכְנֶסֶת",
+       "mp": "נִכְנָסִים",
+       "fp": "נִכְנָסוֹת"
+      },
+      "past": {
+       "1s": "נִכְנַסְתִּי",
+       "1p": "נִכְנַסְנוּ",
+       "2ms": "נִכְנַסְתָּ",
+       "2fs": "נִכְנַסְתְּ",
+       "2mp": "נִכְנַסְתֶּם",
+       "2fp": "נִכְנַסְתֶּן",
+       "3ms": "נִכְנַס",
+       "3fs": "נִכְנְסָה",
+       "3p": "נִכְנְסוּ"
+      },
+      "future": {
+       "1s": "אֶכָּנֵס",
+       "1p": "נִכָּנֵס",
+       "2ms": "תִּכָּנֵס",
+       "2fs": "תִּכָּנְסִי",
+       "2mp": "תִּכָּנְסוּ",
+       "2fp": "תִּכָּנַסְנָה",
+       "3ms": "יִכָּנֵס",
+       "3fs": "תִּכָּנֵס",
+       "3mp": "יִכָּנְסוּ",
+       "3fp": "תִּכָּנַסְנָה"
+      },
+      "imperative": {
+       "2ms": "הִכָּנֵס!",
+       "2fs": "הִכָּנְסִי!",
+       "2mp": "הִכָּנְסוּ!",
+       "2fp": "הִכָּנַסְנָה!"
+      },
+      "infinitive": "לְהִכָּנֵס"
+     }
+    }
+   },
+   "seeAlso": [
+    {
+     "label": "הִיכָּנְסוּת",
+     "slug": "7589-hikansut"
+    },
+    {
+     "label": "הַכְנָסָה",
+     "slug": "2882-hachnasa"
+    },
+    {
+     "label": "הִתְכַּנְּסוּת",
+     "slug": "6886-hitkansut"
+    },
+    {
+     "label": "כִּינּוּס",
+     "slug": "6153-kinus"
+    },
+    {
+     "label": "כְּנִיסָה",
+     "slug": "2821-knisa"
+    },
+    {
+     "label": "כֶּנֶס",
+     "slug": "5988-kenes"
+    },
+    {
+     "label": "לְכַנֵּס",
+     "slug": "920-lechanes"
+    },
+    {
+     "label": "לְהַכְנִיס",
+     "slug": "919-lehachnis"
+    },
+    {
+     "label": "לְהִתְכַּנֵּס",
+     "slug": "921-lehitkanes"
+    },
+    {
+     "label": "כְּנֵסִייָּה",
+     "slug": "6409-knesiya"
+    },
+    {
+     "label": "כְּנֶסֶת",
+     "slug": "5848-kneset"
+    },
+    {
+     "label": "מִכְנָסַייִם",
+     "slug": "6219-michnasayim"
+    }
+   ],
+   "sourceUrl": "https://www.pealim.com/dict/918-lehikanes/"
+  }
+ },
+ {
+  "slug": "1876-lakum",
+  "root": "ק־ו־ם",
+  "translation": "to get up, to stand up, to arise; to be established, to come into being",
+  "sourceUrl": "https://www.pealim.com/dict/1876-lakum/",
+  "data": {
+   "word": "לקום",
+   "lemma": "לָקוּם",
+   "slug": "1876-lakum",
+   "translation": "to get up, to stand up, to arise; to be established, to come into being",
+   "root": "ק־ו־ם",
+   "isVerb": true,
+   "inflectionKind": "verb",
+   "voices": {
+    "active": {
+     "binyan": null,
+     "forms": {
+      "present": {
+       "ms": "קָם",
+       "fs": "קָמָה",
+       "mp": "קָמִים",
+       "fp": "קָמוֹת"
+      },
+      "past": {
+       "1s": "קַמְתִּי",
+       "1p": "קַמְנוּ",
+       "2ms": "קַמְתָּ",
+       "2fs": "קַמְתְּ",
+       "2mp": "קַמְתֶּם",
+       "2fp": "קַמְתֶּן",
+       "3ms": "קָם",
+       "3fs": "קָמָה",
+       "3p": "קָמוּ"
+      },
+      "future": {
+       "1s": "אָקוּם",
+       "1p": "נָקוּם",
+       "2ms": "תָּקוּם",
+       "2fs": "תָּקוּמִי",
+       "2mp": "תָּקוּמוּ",
+       "2fp": "תָּקֹמְנָה",
+       "3ms": "יָקוּם",
+       "3fs": "תָּקוּם",
+       "3mp": "יָקוּמוּ",
+       "3fp": "תָּקֹמְנָה"
+      },
+      "imperative": {
+       "2ms": "קוּם!",
+       "2fs": "קוּמִי!",
+       "2mp": "קוּמוּ!",
+       "2fp": "קֹמְנָה!"
+      },
+      "infinitive": "לָקוּם"
+     }
+    }
+   },
+   "seeAlso": [
+    {
+     "label": "הֲקָמָה",
+     "slug": "6253-hakama"
+    },
+    {
+     "label": "הִתְקוֹמְמוּת",
+     "slug": "9191-hitkomemut"
+    },
+    {
+     "label": "יְקוּם",
+     "slug": "4150-yekum"
+    },
+    {
+     "label": "מָקוֹם",
+     "slug": "3727-makom"
+    },
+    {
+     "label": "מֵקִים",
+     "slug": "6338-mekim"
+    },
+    {
+     "label": "לְקוֹמֵם",
+     "slug": "1878-lekomem"
+    },
+    {
+     "label": "לְהָקִים",
+     "slug": "1877-lehakim"
+    },
+    {
+     "label": "לְהִתְקוֹמֵם",
+     "slug": "1879-lehitkomem"
+    },
+    {
+     "label": "קוֹמָה",
+     "slug": "6465-koma"
+    },
+    {
+     "label": "תְּקוּמָה",
+     "slug": "3743-tkuma"
+    }
+   ],
+   "sourceUrl": "https://www.pealim.com/dict/1876-lakum/"
+  }
+ },
+ {
+  "slug": "2260-lehishtamesh",
+  "root": "שׁ־מ־שׁ",
+  "translation": "to use (ב-)",
+  "sourceUrl": "https://www.pealim.com/dict/2260-lehishtamesh/",
+  "data": {
+   "word": "להשתמש",
+   "lemma": "לְהִשְׁתַּמֵּשׁ",
+   "slug": "2260-lehishtamesh",
+   "translation": "to use (ב-)",
+   "root": "שׁ־מ־שׁ",
+   "isVerb": true,
+   "inflectionKind": "verb",
+   "voices": {
+    "active": {
+     "binyan": null,
+     "forms": {
+      "present": {
+       "ms": "מִשְׁתַּמֵּשׁ",
+       "fs": "מִשְׁתַּמֶּשֶׁת",
+       "mp": "מִשְׁתַּמְּשִׁים",
+       "fp": "מִשְׁתַּמְּשׁוֹת"
+      },
+      "past": {
+       "1s": "הִשְׁתַּמַּשְׁתִּי",
+       "1p": "הִשְׁתַּמַּשְׁנוּ",
+       "2ms": "הִשְׁתַּמַּשְׁתָּ",
+       "2fs": "הִשְׁתַּמַּשְׁתְּ",
+       "2mp": "הִשְׁתַּמַּשְׁתֶּם",
+       "2fp": "הִשְׁתַּמַּשְׁתֶּן",
+       "3ms": "הִשְׁתַּמֵּשׁ",
+       "3fs": "הִשְׁתַּמְּשָׁה",
+       "3p": "הִשְׁתַּמְּשׁוּ"
+      },
+      "future": {
+       "1s": "אֶשְׁתַּמֵּשׁ",
+       "1p": "נִשְׁתַּמֵּשׁ",
+       "2ms": "תִּשְׁתַּמֵּשׁ",
+       "2fs": "תִּשְׁתַּמְּשִׁי",
+       "2mp": "תִּשְׁתַּמְּשׁוּ",
+       "2fp": "תִּשְׁתַּמֵּשְׁנָה",
+       "3ms": "יִשְׁתַּמֵּשׁ",
+       "3fs": "תִּשְׁתַּמֵּשׁ",
+       "3mp": "יִשְׁתַּמְּשׁוּ",
+       "3fp": "תִּשְׁתַּמֵּשְׁנָה"
+      },
+      "imperative": {
+       "2ms": "הִשְׁתַּמֵּשׁ!",
+       "2fs": "הִשְׁתַּמְּשִׁי!",
+       "2mp": "הִשְׁתַּמְּשׁוּ!",
+       "2fp": "הִשְׁתַּמֵּשְׁנָה!"
+      },
+      "infinitive": "לְהִשְׁתַּמֵּשׁ"
+     }
+    }
+   },
+   "seeAlso": [
+    {
+     "label": "מִשְׁתַּמֵּשׁ",
+     "slug": "7918-mishtamesh"
+    },
+    {
+     "label": "שִׁימּוּשׁ",
+     "slug": "5012-shimush"
+    },
+    {
+     "label": "שִׁימּוּשִׁי",
+     "slug": "5639-shimushi"
+    },
+    {
+     "label": "שָׁמִישׁ",
+     "slug": "5688-shamish"
+    },
+    {
+     "label": "שֶׁמֶשׁ",
+     "slug": "6070-shemesh"
+    },
+    {
+     "label": "לְשַׁמֵּשׁ",
+     "slug": "2259-leshamesh"
+    },
+    {
+     "label": "שִׁמְשָׁה",
+     "slug": "9180-shimsha"
+    },
+    {
+     "label": "שִׁמְשִׁייָּה",
+     "slug": "6367-shimshiya"
+    },
+    {
+     "label": "תַּשְׁמִישׁ",
+     "slug": "5118-tashmish"
+    }
+   ],
+   "sourceUrl": "https://www.pealim.com/dict/2260-lehishtamesh/"
+  }
+ },
+ {
+  "slug": "2401-letargem",
+  "root": "ת־ר־ג־ם",
+  "translation": "to translate, to interpret",
+  "sourceUrl": "https://www.pealim.com/dict/2401-letargem/",
+  "data": {
+   "word": "לתרגם",
+   "lemma": "לְתַרְגֵּם",
+   "slug": "2401-letargem",
+   "translation": "to translate, to interpret",
+   "root": "ת־ר־ג־ם",
+   "isVerb": true,
+   "inflectionKind": "verb",
+   "voices": {
+    "active": {
+     "binyan": "Pi'el",
+     "forms": {
+      "present": {
+       "ms": "מְתַרְגֵּם",
+       "fs": "מְתַרְגֶּמֶת",
+       "mp": "מְתַרְגְּמִים",
+       "fp": "מְתַרְגְּמוֹת"
+      },
+      "past": {
+       "1s": "תִּרְגַּמְתִּי",
+       "1p": "תִּרְגַּמְנוּ",
+       "2ms": "תִּרְגַּמְתָּ",
+       "2fs": "תִּרְגַּמְתְּ",
+       "2mp": "תִּרְגַּמְתֶּם",
+       "2fp": "תִּרְגַּמְתֶּן",
+       "3ms": "תִּרְגֵּם",
+       "3fs": "תִּרְגְּמָה",
+       "3p": "תִּרְגְּמוּ"
+      },
+      "future": {
+       "1s": "אֲתַרְגֵּם",
+       "1p": "נְתַרְגֵּם",
+       "2ms": "תְּתַרְגֵּם",
+       "2fs": "תְּתַרְגְּמִי",
+       "2mp": "תְּתַרְגְּמוּ",
+       "2fp": "תְּתַרְגֵּמְנָה",
+       "3ms": "יְתַרְגֵּם",
+       "3fs": "תְּתַרְגֵּם",
+       "3mp": "יְתַרְגְּמוּ",
+       "3fp": "תְּתַרְגֵּמְנָה"
+      },
+      "imperative": {
+       "2ms": "תַּרְגֵּם!",
+       "2fs": "תַּרְגְּמִי!",
+       "2mp": "תַּרְגְּמוּ!",
+       "2fp": "תַּרְגֵּמְנָה!"
+      },
+      "infinitive": "לְתַרְגֵּם"
+     }
+    },
+    "passive": {
+     "binyan": "Pu'al",
+     "forms": {
+      "present": {
+       "ms": "מְתֻרְגָּם",
+       "fs": "מְתֻרְגֶּמֶת",
+       "mp": "מְתֻרְגָּמִים",
+       "fp": "מְתֻרְגָּמוֹת"
+      },
+      "past": {
+       "1s": "תֻּרְגַּמְתִּי",
+       "1p": "תֻּרְגַּמְנוּ",
+       "2ms": "תֻּרְגַּמְתָּ",
+       "2fs": "תֻּרְגַּמְתְּ",
+       "2mp": "תֻּרְגַּמְתֶּם",
+       "2fp": "תֻּרְגַּמְתֶּן",
+       "3ms": "תֻּרְגַּם",
+       "3fs": "תֻּרְגְּמָה",
+       "3p": "תֻּרְגְּמוּ"
+      },
+      "future": {
+       "1s": "אֲתֻרְגַּם",
+       "1p": "נְתֻרְגַּם",
+       "2ms": "תְּתֻרְגַּם",
+       "2fs": "תְּתֻרְגְּמִי",
+       "2mp": "תְּתֻרְגְּמוּ",
+       "2fp": "תְּתֻרְגַּמְנָה",
+       "3ms": "יְתֻרְגַּם",
+       "3fs": "תְּתֻרְגַּם",
+       "3mp": "יְתֻרְגְּמוּ",
+       "3fp": "תְּתֻרְגַּמְנָה"
+      },
+      "imperative": {
+       "2ms": "",
+       "2fs": "",
+       "2mp": "",
+       "2fp": ""
+      },
+      "infinitive": ""
+     }
+    }
+   },
+   "seeAlso": [
+    {
+     "label": "מְתוּרְגְּמָן",
+     "slug": "4699-meturgeman"
+    },
+    {
+     "label": "מְתַרְגֵּם",
+     "slug": "4701-metargem"
+    },
+    {
+     "label": "תּוּרְגְּמָן",
+     "slug": "4700-turgeman"
+    },
+    {
+     "label": "תִּירְגּוּם",
+     "slug": "5890-tirgum"
+    },
+    {
+     "label": "תַּרְגּוּם",
+     "slug": "4698-targum"
+    }
+   ],
+   "sourceUrl": "https://www.pealim.com/dict/2401-letargem/"
+  }
+ }
+]

@@ -1,0 +1,8 @@
+{
+  "name": "binyanim-sync-pealim-read",
+  "account_id": "50cf5c2857279036993226e8074087fe",
+  "compatibility_date": "2026-12-16",
+  "d1_databases": [
+    { "binding": "PEALIM", "database_name": "pealim", "database_id": "ea877319-aad2-49fa-9ae7-f2a0fe311714" }
+  ]
+}

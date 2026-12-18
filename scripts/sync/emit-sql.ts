@@ -1,0 +1,66 @@
+import type { BuildResult } from './build-rows';
+import type { PealimPage } from './pealim-page';
+
+/** Filter fragment selecting the active data version; shared with the Worker's queries. */
+export const activeVersionSql = (column = 'version'): string =>
+  `${column} = CAST((SELECT value FROM meta WHERE key = 'active_version') AS INTEGER)`;
+export const ACTIVE_VERSION_SQL = activeVersionSql();
+
+const DATA_TABLES = ['forms', 'verbs', 'roots'] as const;
+
+export function sqlString(s: string | null): string {
+  return s === null ? 'NULL' : `'${s.replace(/'/g, "''")}'`;
+}
+
+const json = (v: unknown): string => sqlString(JSON.stringify(v));
+
+/** INSERT statements for one data version; each returned file holds whole statements, at most maxStatementsPerFile. */
+export function emitDataSql(result: BuildResult, version: number, maxStatementsPerFile: number): string[] {
+  if (!Number.isInteger(version)) throw new Error(`version must be an integer, got ${version}`);
+  if (!Number.isInteger(maxStatementsPerFile) || maxStatementsPerFile < 1) throw new Error('maxStatementsPerFile must be a positive integer');
+
+  const ids = new Map<string, number>();
+  result.verbs.forEach((v, i) => ids.set(v.ref, i + 1));
+  const idOf = (ref: string): number => {
+    const id = ids.get(ref);
+    if (id === undefined) throw new Error(`unknown verb ref ${ref}`);
+    return id;
+  };
+
+  const statements: string[] = DATA_TABLES.map((t) => `DELETE FROM ${t} WHERE version = ${version};`);
+  for (const r of result.roots) {
+    statements.push(
+      `INSERT INTO roots (version, key, root, plain, first_letter, radicals, notes, binyan_count) VALUES (${version}, ${sqlString(r.key)}, ${sqlString(r.root)}, ${sqlString(r.plain)}, ${sqlString(r.firstLetter)}, ${json(r.radicals)}, ${json(r.notes)}, ${r.binyanCount});`,
+    );
+  }
+  for (const v of result.verbs) {
+    const activeId = v.activeRef === null ? 'NULL' : String(idOf(v.activeRef));
+    statements.push(
+      `INSERT INTO verbs (version, id, root_key, binyan, voice, slug, active_verb_id, lemma, lemma_plain, translation, translation_words, source_url) VALUES (${version}, ${idOf(v.ref)}, ${sqlString(v.rootKey)}, ${sqlString(v.binyan)}, ${sqlString(v.voice)}, ${sqlString(v.slug)}, ${activeId}, ${sqlString(v.lemma)}, ${sqlString(v.lemmaPlain)}, ${sqlString(v.translation)}, ${sqlString(v.translationWords)}, ${sqlString(v.sourceUrl)});`,
+    );
+  }
+  for (const f of result.forms) {
+    statements.push(
+      `INSERT INTO forms (version, verb_id, slot, form, plain, everyday, breakdown) VALUES (${version}, ${idOf(f.verbRef)}, ${sqlString(f.slot)}, ${sqlString(f.form)}, ${sqlString(f.plain)}, ${sqlString(f.everyday)}, ${f.breakdown === null ? 'NULL' : json(f.breakdown)});`,
+    );
+  }
+
+  const files: string[] = [];
+  for (let i = 0; i < statements.length; i += maxStatementsPerFile) {
+    files.push(statements.slice(i, i + maxStatementsPerFile).join('\n') + '\n');
+  }
+  return files;
+}
+
+/** One file: switch the active version, then drop every other version. */
+export function emitSwapSql(version: number): string {
+  if (!Number.isInteger(version)) throw new Error(`version must be an integer, got ${version}`);
+  return [
+    `INSERT OR REPLACE INTO meta (key, value) VALUES ('active_version', '${version}');`,
+    ...DATA_TABLES.map((t) => `DELETE FROM ${t} WHERE version <> ${version};`),
+  ].join('\n') + '\n';
+}
+
+export function emitPageCacheSql(slug: string, page: PealimPage, nowMs: number): string {
+  return `INSERT OR REPLACE INTO pealim_pages (slug, binyan, root_notes, everyday, fetched_at) VALUES (${sqlString(slug)}, ${sqlString(page.binyan)}, ${json(page.rootNotes)}, ${json(page.everyday)}, ${nowMs});\n`;
+}
