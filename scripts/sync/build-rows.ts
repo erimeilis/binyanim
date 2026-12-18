@@ -14,6 +14,8 @@ export interface FormRow { verbRef: string; slot: FormSlot; form: string; plain:
 export interface BuildResult {
   roots: RootRow[]; verbs: VerbRow[]; forms: FormRow[]; skipped: { slug: string; reason: string }[];
   coverage: Record<Binyan, { forms: number; explained: number }>;
+  /** Per root-note sentence: the forms of every verb whose own page carries that note, and how many got a breakdown. */
+  noteCoverage: Map<string, { forms: number; explained: number }>;
 }
 
 const PASSIVE_OF: Partial<Record<Binyan, Binyan>> = { piel: 'pual', hifil: 'hufal' };
@@ -37,11 +39,18 @@ function formOf(forms: any, slot: FormSlot): string {
 
 const translationWords = (t: string): string => ` ${t.toLowerCase().replace(/[^\p{L}]+/gu, ' ').trim()} `;
 
+/** The spec's lemma: the infinitive; for Pu'al/Huf'al (no infinitive) the past 3ms. Falls back to past 3ms; '' when neither exists. */
+function lemmaOf(binyan: Binyan, forms: any): string {
+  if (binyan === 'pual' || binyan === 'hufal') return formOf(forms, 'past.3ms');
+  return formOf(forms, 'infinitive') || formOf(forms, 'past.3ms');
+}
+
 export function buildRows(entries: PealimEntry[], pages: Map<string, PealimPage>): BuildResult {
   const verbs: VerbRow[] = [];
   const forms: FormRow[] = [];
   const skipped: BuildResult['skipped'] = [];
   const coverage = Object.fromEntries(BINYANIM.map((b) => [b, { forms: 0, explained: 0 }])) as BuildResult['coverage'];
+  const noteCoverage: BuildResult['noteCoverage'] = new Map();
   const rootMap = new Map<string, { row: RootRow; binyanim: Set<Binyan>; seen: Set<string> }>();
 
   for (const entry of entries) {
@@ -63,10 +72,19 @@ export function buildRows(entries: PealimEntry[], pages: Map<string, PealimPage>
       skipped.push({ slug: entry.slug, reason: 'no active forms' });
       continue;
     }
+    const activeLemma = lemmaOf(page.binyan, activeForms);
+    if (activeLemma === '') {
+      skipped.push({ slug: entry.slug, reason: 'no lemma' });
+      continue;
+    }
     const passiveForms = entry.data?.voices?.passive?.forms;
     const passiveBinyan = PASSIVE_OF[page.binyan];
     if (passiveForms && !passiveBinyan) {
       skipped.push({ slug: entry.slug, reason: `unexpected passive under ${page.binyan}` });
+    }
+    const passiveLemma = passiveForms && passiveBinyan ? lemmaOf(passiveBinyan, passiveForms) : '';
+    if (passiveForms && passiveBinyan && passiveLemma === '') {
+      skipped.push({ slug: entry.slug, reason: 'no lemma (passive voice)' });
     }
 
     const root = nfc(entry.root);
@@ -91,9 +109,10 @@ export function buildRows(entries: PealimEntry[], pages: Map<string, PealimPage>
     }
 
     const rootNotes = acc.row.notes;
-    const addVoice = (voice: 'active' | 'passive', binyan: Binyan, src: any) => {
+    // Distinct sentences of this page: a page that repeats a note still counts each form once under it.
+    const noteTexts = new Set(notes.map((n) => n.text));
+    const addVoice = (voice: 'active' | 'passive', binyan: Binyan, src: any, lemma: string) => {
       const ref = `${entry.slug}:${voice}`;
-      const lemma = voice === 'active' ? formOf(src, 'infinitive') : formOf(src, 'past.3ms');
       verbs.push({
         ref, rootKey: key, binyan, voice, slug: entry.slug,
         activeRef: voice === 'passive' ? `${entry.slug}:active` : null,
@@ -115,16 +134,24 @@ export function buildRows(entries: PealimEntry[], pages: Map<string, PealimPage>
           changes: pageBreakdown.changes.map((c) =>
             c.noteIndex === null ? c : { ...c, noteIndex: rootNotes.findIndex((n) => n.text === notes[c.noteIndex!].text) }),
         };
-        forms.push({ verbRef: ref, slot, form, plain: p, everyday: nfc(page.everyday[id] ?? p), breakdown });
+        // Normalized like `plain` (Pealim writes an imperative's everyday spelling with its `!`); none on the page -> plain.
+        const everyday = plain(nfc(page.everyday[id] ?? '')) || p;
+        forms.push({ verbRef: ref, slot, form, plain: p, everyday, breakdown });
         coverage[binyan].forms++;
         if (breakdown) coverage[binyan].explained++;
+        for (const text of noteTexts) {
+          const c = noteCoverage.get(text) ?? { forms: 0, explained: 0 };
+          c.forms++;
+          if (breakdown) c.explained++;
+          noteCoverage.set(text, c);
+        }
       }
     };
 
-    addVoice('active', page.binyan, activeForms);
-    if (passiveForms && passiveBinyan) addVoice('passive', passiveBinyan, passiveForms);
+    addVoice('active', page.binyan, activeForms, activeLemma);
+    if (passiveForms && passiveBinyan && passiveLemma !== '') addVoice('passive', passiveBinyan, passiveForms, passiveLemma);
   }
 
   const roots = [...rootMap.values()].map(({ row, binyanim }) => ({ ...row, binyanCount: binyanim.size }));
-  return { roots, verbs, forms, skipped, coverage };
+  return { roots, verbs, forms, skipped, coverage, noteCoverage };
 }

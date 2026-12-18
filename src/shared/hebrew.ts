@@ -56,8 +56,37 @@ export function rootKey(pealimRoot: string): string {
   return rootRadicals(pealimRoot).join('');
 }
 
+/**
+ * What a root key in a URL may contain, after NFC: Hebrew letters (finals included), Hebrew points and accents
+ * (U+0591-U+05C7 without the punctuation U+05C0, U+05C3, U+05C6), maqaf `־` and ASCII `-`. NFC first turns the
+ * Hebrew presentation forms that have a canonical decomposition (e.g. U+FB2A shin with its dot) into letter + mark.
+ * Spaces and every other character are refused.
+ */
+const ROOT_KEY_CHARS = /^[\u05D0-\u05EA\u0591-\u05BF\u05C1\u05C2\u05C4\u05C5\u05C7-]+$/u;
+
+/**
+ * The root key of a URL segment, the one validator of the Worker and the client: `דבר`, `ד־ב־ר`, `ד-ב-ר`, a pointed
+ * or a non-NFC spelling all give `דבר`. null for anything else (`abcדבר123`, `דבר!`, `ד ב ר`), so no malformed key
+ * becomes an alias of a real root.
+ */
+export function parseRootKey(segment: string): string | null {
+  const s = segment.normalize('NFC');
+  if (!ROOT_KEY_CHARS.test(s)) return null;
+  const key = rootKey(s);
+  return key === '' ? null : key;
+}
+
 export function rootPlain(pealimRoot: string): string {
   return mapFinals(plain(rootKey(pealimRoot)));
+}
+
+const REGULAR_TO_FINAL: Record<string, string> = Object.fromEntries(Object.entries(FINAL_TO_REGULAR).map(([f, r]) => [r, f]));
+
+/** Standard spelling of one plain word: final letters inside become regular, a regular כ/מ/נ/פ/צ at the end becomes final (`דברימ` -> `דברים`). */
+export function withFinalLetters(word: string): string {
+  const chars = [...mapFinals(word)];
+  if (chars.length > 0) chars[chars.length - 1] = REGULAR_TO_FINAL[chars[chars.length - 1]] ?? chars[chars.length - 1];
+  return chars.join('');
 }
 
 export function isHebrew(s: string): boolean {

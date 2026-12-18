@@ -47,6 +47,36 @@ describe('emitDataSql / emitSwapSql', () => {
     expect((db.prepare("SELECT value FROM meta WHERE key = 'active_version'").get() as { value: string }).value).toBe('2');
   });
 
+  it('a swap to a version that was never loaded changes nothing', () => {
+    const db = freshDb();
+    for (const f of emitDataSql(result, 1, 500)) db.exec(f);
+    db.exec(emitSwapSql(1));
+    db.exec(emitSwapSql(5));
+    expect((db.prepare("SELECT value FROM meta WHERE key = 'active_version'").get() as { value: string }).value).toBe('1');
+    expect(count(db, 'verbs', 'version = 1')).toBe(result.verbs.length);
+    expect(count(db, 'forms', 'version = 1')).toBe(result.forms.length);
+    expect(count(db, 'roots', 'version = 1')).toBe(result.roots.length);
+  });
+
+  it('the deletes run only while the swapped-to version is active', () => {
+    const db = freshDb();
+    for (const f of emitDataSql(result, 1, 500)) db.exec(f);
+    db.exec(emitSwapSql(1));
+    for (const f of emitDataSql(result, 2, 500)) db.exec(f);
+    // Only the delete statements of the swap to 2, without its switch: version 1 is still active, so nothing goes.
+    const deletes = emitSwapSql(2).split('\n').filter((s) => s.startsWith('DELETE'));
+    expect(deletes).toHaveLength(3);
+    db.exec(deletes.join('\n'));
+    expect(count(db, 'verbs', 'version = 1')).toBe(result.verbs.length);
+    expect(count(db, 'verbs', 'version = 2')).toBe(result.verbs.length);
+  });
+
+  it('a swap on an empty database leaves no active version', () => {
+    const db = freshDb();
+    db.exec(emitSwapSql(1));
+    expect(db.prepare("SELECT value FROM meta WHERE key = 'active_version'").get()).toBeUndefined();
+  });
+
   it('is re-runnable for the same version', () => {
     const db = freshDb();
     for (const f of emitDataSql(result, 1, 50)) db.exec(f);

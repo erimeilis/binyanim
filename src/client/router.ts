@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { SLOTS } from '../../content/endings';
+import { parseRootKey } from '../shared/hebrew';
 import type { Binyan, FormSlot } from '../shared/types';
 
 export type Route =
@@ -43,14 +44,36 @@ export function parseRoute(pathname: string, search: string): Route {
     return { name: 'search', q: new URLSearchParams(search).get('q') ?? '' };
   }
   if (seg[0] === 'r' && (seg.length === 2 || seg.length === 4)) {
-    if (seg.length === 2) return { name: 'root', key: seg[1], binyan: null, slug: null, form: null };
+    // The Worker's validator: `ד־ב־ר`, pointed and non-NFC spellings give `דבר`; any other character is not a root.
+    const key = parseRootKey(seg[1]);
+    if (key === null) return { name: 'notFound' };
+    if (seg.length === 2) return { name: 'root', key, binyan: null, slug: null, form: null };
     if (BINYAN_IDS.includes(seg[2])) {
       const form = new URLSearchParams(search).get('form');
       const slot = SLOTS.find((s) => s === form) ?? null;
-      return { name: 'root', key: seg[1], binyan: seg[2] as Binyan, slug: seg[3], form: slot };
+      return { name: 'root', key, binyan: seg[2] as Binyan, slug: seg[3], form: slot };
     }
   }
   return { name: 'notFound' };
+}
+
+/**
+ * The canonical href of a root URL whose path spells the root another way (e.g. `/r/ד־ב־ר`), with the original query
+ * string kept as is (a campaign tag, `form`, …); null when the path is already canonical.
+ */
+export function canonicalRootHref(pathname: string, search: string): string | null {
+  const route = parseRoute(pathname, search);
+  if (route.name !== 'root') return null;
+  const path = hrefFor({ ...route, form: null });
+  return path === pathname ? null : path + search;
+}
+
+/**
+ * Should a popstate scroll to the top? Not when only the fragment changed (a tap on a `#note-N` link, or Back from
+ * one): the path and query are the same page, and the browser places the fragment itself.
+ */
+export function popScrollsToTop(previous: string, pathname: string, search: string): boolean {
+  return previous !== pathname + search;
 }
 
 export function hrefFor(route: Route): string {
@@ -73,11 +96,21 @@ export function hrefFor(route: Route): string {
 }
 
 const current = (): Route => parseRoute(window.location.pathname, window.location.search);
+const currentPath = (): string => window.location.pathname + window.location.search;
 
 export function useRoute(): [Route, Navigate] {
   const [route, setRoute] = useState<Route>(current);
+  // Path + query of the page on screen, to tell a fragment-only popstate from a page change.
+  const shown = useRef(currentPath());
   useEffect(() => {
+    // A root URL spelled another way (`/r/ד־ב־ר`, not NFC) shows its canonical URL.
+    const canonical = canonicalRootHref(window.location.pathname, window.location.search);
+    if (canonical !== null) window.history.replaceState(null, '', canonical + window.location.hash);
+    shown.current = currentPath();
     const onPop = () => {
+      const scroll = popScrollsToTop(shown.current, window.location.pathname, window.location.search);
+      shown.current = currentPath();
+      if (!scroll) return;
       setRoute(current());
       window.scrollTo(0, 0);
     };
@@ -86,9 +119,10 @@ export function useRoute(): [Route, Navigate] {
   }, []);
   const navigate = useCallback<Navigate>((r, opts = {}) => {
     const href = hrefFor(r);
-    const same = href === window.location.pathname + window.location.search;
+    const same = href === currentPath();
     if (same || opts.replace) window.history.replaceState(null, '', href);
     else window.history.pushState(null, '', href);
+    shown.current = currentPath();
     setRoute(r);
     if (opts.scroll !== false) window.scrollTo(0, 0);
   }, []);

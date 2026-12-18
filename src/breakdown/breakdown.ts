@@ -49,7 +49,7 @@ const affix = (letters: string, kind: 'prefix' | 'suffix'): Token[] =>
 
 const isRadical = (t: Token, k: Radical): boolean => t.kind === 'root' && t.radical === k;
 
-const HOLAM = 'ֹ'; // U+05BA (holam haser for vav) marks a consonantal ו, so it is not accepted
+const HOLAM = 'ֹ'; // U+05B9 holam; U+05BA (holam haser for vav) marks a consonantal ו, so it is not accepted
 const DAGESH = 'ּ';
 /** Sheva … qubuts (U+05B0–U+05BB) and qamats qatan (U+05C7). */
 const isVowelPoint = (c: string): boolean => (c >= 'ְ' && c <= 'ֻ') || c === 'ׇ';

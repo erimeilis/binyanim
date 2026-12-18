@@ -3,15 +3,42 @@ import {
   baseLetter,
   graphemes,
   isHebrew,
+  parseRootKey,
   plain,
   rootKey,
   rootPlain,
   rootRadicals,
   skeleton,
   stripMarks,
+  withFinalLetters,
 } from '../../src/shared/hebrew';
 
 const nfc = (s: string) => s.normalize('NFC');
+
+describe('parseRootKey', () => {
+  it('reads the spellings of a root to its key', () => {
+    for (const k of ['דבר', 'ד־ב־ר', 'ד-ב-ר', 'דִּבֵּר', '\u05D3\u05BC\u05B4\u05D1\u05BC\u05B5\u05E8']) expect(parseRootKey(k), k).toBe('דבר');
+    expect(parseRootKey('\uFB2Aבר')).toBe(nfc('שׁבר'));
+    expect(parseRootKey('ת־ר־ג־ם')).toBe('תרגם');
+  });
+  it('refuses any other character: Latin, digits, punctuation, spaces, Hebrew punctuation; and an empty key', () => {
+    for (const k of ['abcדבר123', 'דבר!', 'ד ב ר', 'דבר.', 'a/b', 'x', 'ד׀ב׀ר', 'ד׃', '', '־', '-', 'ִ']) expect(parseRootKey(k), k).toBeNull();
+  });
+});
+
+describe('withFinalLetters', () => {
+  it('writes the standard final-letter spelling of a plain word', () => {
+    expect(withFinalLetters('דברימ')).toBe('דברים');
+    expect(withFinalLetters('דברים')).toBe('דברים');
+    expect(withFinalLetters('תרגםתי')).toBe('תרגמתי');
+    expect(withFinalLetters('ארוכ')).toBe('ארוך');
+    expect(withFinalLetters('ספ')).toBe('סף');
+    expect(withFinalLetters('קפצ')).toBe('קפץ');
+    expect(withFinalLetters('נתנ')).toBe('נתן');
+    expect(withFinalLetters('דבר')).toBe('דבר');
+    expect(withFinalLetters('')).toBe('');
+  });
+});
 
 describe('hebrew helpers', () => {
   it('splits a pointed word into graphemes', () => {

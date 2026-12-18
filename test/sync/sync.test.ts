@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs';
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import { isSingleSelect, PEALIM_CONFIG, wranglerArgs, wranglerExec, type D1Exec } from '../../scripts/sync/d1-exec';
-import { parseArgs, runSync, type SyncDeps, type SyncOptions } from '../../scripts/sync/sync';
+import { buildRows } from '../../scripts/sync/build-rows';
+import { parsePealimPage } from '../../scripts/sync/pealim-page';
+import { parseArgs, runSync, wantsHelp, type SyncDeps, type SyncOptions } from '../../scripts/sync/sync';
 import { getRoot } from '../../src/worker/queries';
 import { d1 } from '../helpers/d1';
 
@@ -74,6 +76,19 @@ describe('runSync', () => {
     expect(report).toContain('notes that license nothing:');
     expect(report).toContain(`pages fetched ${entries.length}, cached 0`);
     expect(report).toContain('version 1 active');
+  });
+
+  it('prints breakdown coverage per root-note sentence (explained/forms of the verbs whose own page carries it)', async () => {
+    const { deps } = setup();
+    const { report } = await runSync(deps, opts);
+    const result = buildRows(entries, new Map(entries.map((e) => [e.slug, parsePealimPage(fixture(e.slug))])));
+    expect(result.noteCoverage.size).toBeGreaterThan(0);
+    for (const [text, c] of result.noteCoverage) {
+      expect(c.forms).toBeGreaterThan(0);
+      expect(report).toMatch(new RegExp(`note "${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}": roots \\d+, licenses [^,]+, explained ${c.explained}/${c.forms}\\n`));
+    }
+    const middle = 'The middle radical of this word disappears or turns into a vowel in inflected forms.';
+    expect(result.noteCoverage.get(middle)!.forms).toBeGreaterThan(0);
   });
 
   it('prints what the geminate and polel model notes license, not "nothing"', async () => {
@@ -308,5 +323,19 @@ describe('parseArgs', () => {
     expect(() => parseArgs(['--target=local', '--dryrun'])).toThrow(/unknown flag --dryrun/);
     for (const bad of ['0', '-1', '2.5']) expect(() => parseArgs(['--target=local', `--limit=${bad}`])).toThrow(/--limit must be a positive integer/);
     expect(() => parseArgs(['--target=remote', '--limit=2'])).toThrow(/needs --dry-run/);
+  });
+});
+
+describe('wantsHelp', () => {
+  it('treats --help in any form as help, so the sync never runs', () => {
+    expect(wantsHelp(['--help'])).toBe(true);
+    expect(wantsHelp(['--help=x'])).toBe(true);
+    expect(wantsHelp(['--target=local', '--help='])).toBe(true);
+    expect(wantsHelp(['--target=local', '--help=x'])).toBe(true);
+  });
+  it('is false without --help', () => {
+    expect(wantsHelp([])).toBe(false);
+    expect(wantsHelp(['--target=local', '--dry-run'])).toBe(false);
+    expect(wantsHelp(['--helper'])).toBe(false);
   });
 });

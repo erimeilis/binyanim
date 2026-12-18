@@ -4,3 +4,5 @@ dist
 .superpowers/
 docs/superpowers/
 .idea/
+.env
+.dev.vars

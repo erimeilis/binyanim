@@ -1,5 +1,54 @@
 import { describe, expect, it } from 'vitest';
-import { hrefFor, parseRoute } from '../../src/client/router';
+import { canonicalRootHref, hrefFor, parseRoute, popScrollsToTop } from '../../src/client/router';
+
+describe('root keys written another way', () => {
+  const dvr = encodeURIComponent('דבר');
+  it('parses `/r/ד־ב־ר`, a pointed and a non-NFC key to the bare NFC key', () => {
+    for (const k of ['ד־ב־ר', 'ד-ב-ר', 'דִּבֵּר', '\u05D3\u05BC\u05B4\u05D1\u05BC\u05B5\u05E8']) {
+      expect(parseRoute('/r/' + encodeURIComponent(k), ''), k).toEqual({ name: 'root', key: 'דבר', binyan: null, slug: null, form: null });
+      expect(parseRoute('/r/' + encodeURIComponent(k) + '/piel/2-ledaber', '')).toMatchObject({ key: 'דבר', binyan: 'piel' });
+    }
+    expect(parseRoute('/r/' + encodeURIComponent('\uFB2Aבר'), '')).toMatchObject({ key: 'שׁבר'.normalize('NFC') });
+  });
+  it('gives the canonical href to put in the address bar, or null when it is already canonical', () => {
+    expect(canonicalRootHref('/r/' + encodeURIComponent('ד־ב־ר'), '')).toBe('/r/' + dvr);
+    expect(canonicalRootHref('/r/' + encodeURIComponent('ד־ב־ר') + '/piel/2-ledaber', '?form=past.1s')).toBe(`/r/${dvr}/piel/2-ledaber?form=past.1s`);
+    expect(canonicalRootHref('/r/' + dvr, '')).toBeNull();
+    expect(canonicalRootHref(`/r/${dvr}/piel/2-ledaber`, '?form=past.1s')).toBeNull();
+    expect(canonicalRootHref('/roots', '')).toBeNull();
+  });
+  it('keeps the original query string: a canonical path with extra parameters is left alone', () => {
+    expect(canonicalRootHref('/r/' + dvr, '?utm_source=x')).toBeNull();
+    expect(canonicalRootHref(`/r/${dvr}/piel/2-ledaber`, '?utm_source=x&form=past.1s')).toBeNull();
+    expect(canonicalRootHref('/r/' + encodeURIComponent('ד־ב־ר'), '?utm_source=x')).toBe(`/r/${dvr}?utm_source=x`);
+    expect(canonicalRootHref('/r/' + encodeURIComponent('ד־ב־ר') + '/piel/2-ledaber', '?utm_source=x&form=past.1s'))
+      .toBe(`/r/${dvr}/piel/2-ledaber?utm_source=x&form=past.1s`);
+  });
+  it('agrees with the Worker on a malformed escape: not a root', () => {
+    expect(parseRoute('/r/' + dvr + '%E0', '').name).toBe('notFound');
+    expect(parseRoute('/r/' + dvr + '/piel/2-ledaber%E0', '').name).toBe('notFound');
+    expect(canonicalRootHref('/r/' + dvr + '%E0', '')).toBeNull();
+    expect(canonicalRootHref('/search', '?q=x')).toBeNull();
+  });
+  it('agrees with the Worker on a key with a character a root may not hold: not a root, no rewrite', () => {
+    for (const k of ['abcדבר123', 'דבר!', 'ד ב ר', 'a/b', 'x']) {
+      for (const path of ['/r/' + encodeURIComponent(k), '/r/' + encodeURIComponent(k) + '/piel/2-ledaber']) {
+        expect(parseRoute(path, '').name, path).toBe('notFound');
+        expect(canonicalRootHref(path, '?utm_source=x')).toBeNull();
+      }
+    }
+  });
+});
+
+describe('popScrollsToTop', () => {
+  it('keeps the scroll on a fragment-only popstate (a #note-N link, or Back from one)', () => {
+    expect(popScrollsToTop('/r/x/piel/1-a?form=past.1s', '/r/x/piel/1-a', '?form=past.1s')).toBe(false);
+  });
+  it('scrolls to the top when the page changes', () => {
+    expect(popScrollsToTop('/r/x/piel/1-a', '/r/x', '')).toBe(true);
+    expect(popScrollsToTop('/r/x/piel/1-a?form=past.1s', '/r/x/piel/1-a', '')).toBe(true);
+  });
+});
 
 describe('parseRoute', () => {
   it('parses a root verb URL', () => {
@@ -43,8 +92,10 @@ describe('round trips', () => {
     expect(parseRoute(hrefFor(r), '')).toEqual(r);
   });
   it('root key with an encoded slash', () => {
-    const r = { name: 'root', key: 'a/b', binyan: 'paal', slug: '1-x/y', form: null } as const;
-    expect(hrefFor(r)).toBe('/r/a%2Fb/paal/1-x%2Fy');
+    // A slash is not a root-key character (see "a character a root may not hold"); it round-trips in the slug.
+    expect(hrefFor({ name: 'root', key: 'a/b', binyan: 'paal', slug: '1-x/y', form: null })).toBe('/r/a%2Fb/paal/1-x%2Fy');
+    const r = { name: 'root', key: 'דבר', binyan: 'paal', slug: '1-x/y', form: null } as const;
+    expect(hrefFor(r)).toBe(`/r/${encodeURIComponent('דבר')}/paal/1-x%2Fy`);
     expect(parseRoute(hrefFor(r), '')).toEqual(r);
   });
   it('rejects a roots letter outside the 22', () => {

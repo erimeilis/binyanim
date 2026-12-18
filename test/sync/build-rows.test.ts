@@ -28,6 +28,76 @@ describe('buildRows', () => {
     expect(r.forms.find((f) => f.verbRef === '2-ledaber:active' && f.slot === 'past.1s')!.everyday).toBe('דיברתי');
   });
 
+  it('stores the everyday spelling normalized like plain: no imperative `!`', () => {
+    for (const f of r.forms) expect(f.everyday, `${f.verbRef} ${f.slot}`).not.toContain('!');
+    expect(r.forms.find((f) => f.verbRef === '918-lehikanes:active' && f.slot === 'imperative.2ms')!.everyday).toBe('היכנס');
+    expect(r.forms.find((f) => f.verbRef === '1-lichtov:active' && f.slot === 'imperative.2ms')!.everyday).toBe('כתוב');
+  });
+
+  describe('lemma', () => {
+    const entry = (slug: string, forms: any): PealimEntry => ({
+      slug, root: 'ש־מ־ר', translation: 'to x', sourceUrl: `https://www.pealim.com/dict/${slug}/`,
+      data: { voices: { active: { binyan: null, forms } } },
+    });
+    const page = (binyan: 'paal' | 'pual' | 'hufal') => ({ binyan, rootNotes: [], everyday: {} });
+
+    it('is the infinitive when there is one', () => {
+      const res = buildRows([entry('1-a', { infinitive: 'לִשְׁמֹר', past: { '3ms': 'שָׁמַר' } })], new Map([['1-a', page('paal')]]));
+      expect(res.verbs[0].lemma).toBe(nfc('לִשְׁמֹר'));
+    });
+
+    it('falls back to the past 3ms for an entry without an infinitive', () => {
+      const res = buildRows([entry('1-a', { past: { '3ms': 'זָקֵן' } })], new Map([['1-a', page('paal')]]));
+      expect(res.verbs[0]).toMatchObject({ lemma: nfc('זָקֵן'), lemmaPlain: 'זקן' });
+      expect(res.skipped).toEqual([]);
+    });
+
+    it('is the past 3ms for an entry whose own page is Pu\'al or Huf\'al', () => {
+      for (const binyan of ['pual', 'hufal'] as const) {
+        const res = buildRows([entry('1-a', { infinitive: 'לְהִשָּׁמֵר', past: { '3ms': 'שֻׁמַּר' } })], new Map([['1-a', page(binyan)]]));
+        expect(res.verbs[0]).toMatchObject({ binyan, lemma: nfc('שֻׁמַּר') });
+      }
+    });
+
+    it('skips an entry with neither, with reason `no lemma`, and adds no root', () => {
+      const res = buildRows([entry('1-a', { present: { ms: 'שׁוֹמֵר' } })], new Map([['1-a', page('paal')]]));
+      expect(res.verbs).toEqual([]);
+      expect(res.forms).toEqual([]);
+      expect(res.roots).toEqual([]);
+      expect(res.skipped).toEqual([{ slug: '1-a', reason: 'no lemma' }]);
+    });
+
+    it('every fixture verb has a lemma', () => {
+      for (const v of r.verbs) expect(v.lemma, v.ref).not.toBe('');
+    });
+  });
+
+  it('counts coverage per root-note sentence over the forms of the verbs whose own page carries it', () => {
+    const note = pages.get('1876-lakum')!.rootNotes[0].text;
+    const lakum = r.forms.filter((f) => f.verbRef === '1876-lakum:active');
+    expect(r.noteCoverage.get(note)).toEqual({ forms: lakum.length, explained: lakum.filter((f) => f.breakdown).length });
+    // Every note of every page, recounted by hand from the forms of the verbs whose page carries it.
+    const texts = new Set([...pages.values()].flatMap((p) => p.rootNotes.map((n) => n.text)));
+    expect([...r.noteCoverage.keys()].sort()).toEqual([...texts].sort());
+    for (const text of texts) {
+      const own = r.forms.filter((f) => pages.get(f.verbRef.split(':')[0])!.rootNotes.some((n) => n.text === text));
+      expect(r.noteCoverage.get(text), text).toEqual({ forms: own.length, explained: own.filter((f) => f.breakdown).length });
+    }
+  });
+
+  it('counts each form once under a note sentence the page repeats', () => {
+    const text = 'The first radical of this word can assimilate with the second radical in inflected forms.';
+    const entry: PealimEntry = {
+      slug: '1-a', root: 'נ־כ־ר', translation: 'to x', sourceUrl: 'https://www.pealim.com/dict/1-a/',
+      data: { voices: { active: { binyan: null, forms: { infinitive: 'לְהַכִּיר', past: { '3ms': 'הִכִּיר' } } } } },
+    };
+    const page = { binyan: 'hifil' as const, rootNotes: [{ text, radical: null }, { text, radical: null }], everyday: {} };
+    const res = buildRows([entry], new Map([['1-a', page]]));
+    expect(res.forms).toHaveLength(2);
+    expect(res.roots[0].notes).toHaveLength(1);
+    expect(res.noteCoverage.get(text)!.forms).toBe(2);
+  });
+
   it('counts binyanim per root', () => {
     expect(r.roots.find((x) => x.key === 'דבר')!.binyanCount).toBe(4);
     expect(r.roots.find((x) => x.key === 'תרגם')!.radicals).toHaveLength(4);

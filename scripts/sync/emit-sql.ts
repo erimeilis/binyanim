@@ -52,12 +52,17 @@ export function emitDataSql(result: BuildResult, version: number, maxStatementsP
   return files;
 }
 
-/** One file: switch the active version, then drop every other version. */
+/**
+ * One file: switch the active version, then drop every other version. The switch happens only when that version
+ * has verbs, and each delete runs only while that version is the active one, so a swap to a version that was
+ * never loaded changes nothing.
+ */
 export function emitSwapSql(version: number): string {
   if (!Number.isInteger(version)) throw new Error(`version must be an integer, got ${version}`);
+  const isActive = `(SELECT value FROM meta WHERE key = 'active_version') = '${version}'`;
   return [
-    `INSERT OR REPLACE INTO meta (key, value) VALUES ('active_version', '${version}');`,
-    ...DATA_TABLES.map((t) => `DELETE FROM ${t} WHERE version <> ${version};`),
+    `INSERT OR REPLACE INTO meta (key, value) SELECT 'active_version', '${version}' WHERE EXISTS (SELECT 1 FROM verbs WHERE version = ${version});`,
+    ...DATA_TABLES.map((t) => `DELETE FROM ${t} WHERE version <> ${version} AND ${isActive};`),
   ].join('\n') + '\n';
 }
 

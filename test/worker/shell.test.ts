@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import Database from 'better-sqlite3';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildRows, type PealimEntry } from '../../scripts/sync/build-rows';
 import { emitDataSql, emitSwapSql } from '../../scripts/sync/emit-sql';
 import { parsePealimPage } from '../../scripts/sync/pealim-page';
@@ -119,6 +119,52 @@ describe('GET /r/*', () => {
     expect(res.status).toBe(404);
     expect(res.headers.get('cache-control')).toBe('no-store');
     expect(await res.text()).toBe(shell);
+  });
+  it('404s with the plain shell on a malformed escape in any segment after a valid key, as the client does', async () => {
+    for (const path of [`/r/${key}%E0`, `/r/${key}%ZZ`, `/r/${key}/piel/2-ledaber%E0`]) {
+      const res = await app.request(path, {}, env);
+      expect(res.status, path).toBe(404);
+      expect(res.headers.get('cache-control')).toBe('no-store');
+      expect(await res.text()).toBe(shell);
+    }
+  });
+  it('404s with the plain shell on a key with a character a root may not hold (spaces included)', async () => {
+    for (const k of ['abcדבר123', 'דבר!', 'ד ב ר']) {
+      for (const path of ['/r/' + encodeURIComponent(k), '/r/' + encodeURIComponent(k) + '/piel/2-ledaber']) {
+        const res = await app.request(path, {}, env);
+        expect(res.status, path).toBe(404);
+        expect(res.headers.get('cache-control')).toBe('no-store');
+        expect(await res.text()).toBe(shell);
+      }
+    }
+  });
+  it('serves a root URL written the Pealim way or not NFC, with the canonical og:url', async () => {
+    // The last one is pointed in Pealim's order (letter + dagesh + vowel), which is not NFC.
+    for (const k of ['ד־ב־ר', 'דִּבֵּר', '\u05D3\u05BC\u05B4\u05D1\u05BC\u05B5\u05E8']) {
+      const res = await app.request('/r/' + encodeURIComponent(k), {}, env);
+      expect(res.status, k).toBe(200);
+      const html = await res.text();
+      expect(JSON.parse(/window\.__ROOT__=(.*?)<\/script>/s.exec(html)![1]).key).toBe('דבר');
+      expect(html).toContain(`property="og:url" content="http://localhost/r/${key}"`);
+    }
+  });
+  it('503s with the plain shell, uncached, when D1 fails', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const broken = {
+      ...env,
+      DB: {
+        prepare: () => { throw new Error('D1_ERROR: database unavailable'); },
+        batch: async () => { throw new Error('D1_ERROR: database unavailable'); },
+      } as unknown as D1Database,
+    };
+    for (const path of ['/r/' + key, `/r/${key}/piel/2-ledaber`]) {
+      const res = await app.request(path, {}, broken);
+      expect(res.status, path).toBe(503);
+      expect(res.headers.get('cache-control')).toBe('no-store');
+      expect(res.headers.get('content-type')).toBe('text/html; charset=utf-8');
+      expect(await res.text()).toBe(shell);
+    }
+    errors.mockRestore();
   });
   it('502s when the shell is unavailable', async () => {
     const bad = { ...env, ASSETS: assets(() => new Response('no', { status: 500 })) };

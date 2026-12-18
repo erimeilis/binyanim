@@ -1,7 +1,7 @@
 import { BINYANIM } from '../../content/binyanim';
 import { SLOTS } from '../../content/endings';
 import { ACTIVE_VERSION_SQL, activeVersionSql } from '../../scripts/sync/emit-sql';
-import { baseLetter, plain } from '../shared/hebrew';
+import { baseLetter, plain, withFinalLetters } from '../shared/hebrew';
 import type { Binyan, Breakdown, FormSlot, FormView, RootListItem, RootNote, RootView, SearchHit, VerbView } from '../shared/types';
 
 const MAX_HITS = 50;
@@ -20,32 +20,33 @@ interface VerbRow {
 }
 interface FormRow { verb_id: number; slot: FormSlot; form: string; everyday: string; breakdown: string | null }
 
+interface RootRow { key: string; root: string; radicals: string; notes: string }
+
 export async function getRoot(db: D1Database, key: string): Promise<RootView | null> {
-  const root = await db
-    .prepare(`SELECT key, root, radicals, notes FROM roots WHERE ${ACTIVE_VERSION_SQL} AND key = ?`)
-    .bind(key.normalize('NFC'))
-    .first<{ key: string; root: string; radicals: string; notes: string }>();
-  if (!root) return null;
-  const verbRows = (
-    await db
+  const k = key.normalize('NFC');
+  // One batch runs as one SQLite transaction, so all three reads see the same active version even while a swap lands
+  // (verb ids are reassigned per version, so mixing versions would attach forms to the wrong verbs).
+  const [rootRes, verbRes, formRes] = await db.batch<unknown>([
+    db.prepare(`SELECT key, root, radicals, notes FROM roots WHERE ${ACTIVE_VERSION_SQL} AND key = ?`).bind(k),
+    db
       .prepare(
         `SELECT id, binyan, voice, slug, active_verb_id, lemma, translation, source_url
          FROM verbs WHERE ${ACTIVE_VERSION_SQL} AND root_key = ?`,
       )
-      .bind(root.key)
-      .all<VerbRow>()
-  ).results;
-  verbRows.sort((a, b) => (BINYAN_ORDER.get(a.binyan) ?? 99) - (BINYAN_ORDER.get(b.binyan) ?? 99) || a.id - b.id);
-
-  const formRows = (
-    await db
+      .bind(k),
+    db
       .prepare(
         `SELECT verb_id, slot, form, everyday, breakdown FROM forms
          WHERE ${ACTIVE_VERSION_SQL} AND verb_id IN (SELECT id FROM verbs WHERE ${ACTIVE_VERSION_SQL} AND root_key = ?)`,
       )
-      .bind(root.key)
-      .all<FormRow>()
-  ).results;
+      .bind(k),
+  ]);
+  const root = (rootRes.results as RootRow[])[0];
+  if (!root) return null;
+  const verbRows = verbRes.results as VerbRow[];
+  const formRows = formRes.results as FormRow[];
+  verbRows.sort((a, b) => (BINYAN_ORDER.get(a.binyan) ?? 99) - (BINYAN_ORDER.get(b.binyan) ?? 99) || a.id - b.id);
+
   const formsByVerb = new Map<number, FormView[]>();
   for (const f of formRows) {
     const list = formsByVerb.get(f.verb_id) ?? [];
@@ -106,6 +107,16 @@ interface HitRow {
 const HIT_COLUMNS = 'v.id AS verb_id, v.slug, v.lemma, v.translation, v.binyan, r.key, r.root';
 const JOIN_ROOT = 'JOIN roots r ON r.version = v.version AND r.key = v.root_key';
 const VERB_VERSION = activeVersionSql('v.version');
+const FORM_VERSION = activeVersionSql('f.version');
+
+/**
+ * Form search; binds (spelling, standard spelling) twice. The version sits on `f` inside each OR arm, so SQLite can look
+ * up both `idx_forms_everyday (version, everyday)` and `idx_forms_plain (version, plain)` without table statistics,
+ * instead of walking every form of the active version.
+ */
+export const FORM_SEARCH_SQL = `SELECT ${HIT_COLUMNS}, f.slot FROM forms f
+           JOIN verbs v ON v.version = f.version AND v.id = f.verb_id ${JOIN_ROOT}
+           WHERE (${FORM_VERSION} AND f.everyday IN (?, ?)) OR (${FORM_VERSION} AND f.plain IN (?, ?))`;
 const MAX_QUERY_CHARS = 100;
 const MAX_WORDS = 8;
 const MAX_LIKE_BYTES = 50; // D1 limit on a LIKE/GLOB pattern
@@ -139,16 +150,9 @@ export async function search(db: D1Database, q: string): Promise<SearchHit[]> {
 
   const p = plain(q.replace(/[^֑-ׇא-ת]/g, ''));
   if (p !== '') {
-    const formRows = (
-      await db
-        .prepare(
-          `SELECT ${HIT_COLUMNS}, f.slot FROM forms f
-           JOIN verbs v ON v.version = f.version AND v.id = f.verb_id ${JOIN_ROOT}
-           WHERE ${VERB_VERSION} AND (f.everyday = ? OR f.plain = ?)`,
-        )
-        .bind(p, p)
-        .all<HitRow>()
-    ).results;
+    // The typed spelling, and its standard final-letter spelling (`דיברתמ` finds `דיברתם`); both are exact matches.
+    const pf = withFinalLetters(p);
+    const formRows = (await db.prepare(FORM_SEARCH_SQL).bind(p, pf, p, pf).all<HitRow>()).results;
     formRows.sort((a, b) => a.verb_id - b.verb_id || (SLOT_ORDER.get(a.slot!) ?? 99) - (SLOT_ORDER.get(b.slot!) ?? 99));
     add(formRows, (r) => ({ kind: 'form', slot: r.slot }));
 

@@ -52,11 +52,30 @@ holds that database, e.g. `CLOUDFLARE_API_TOKEN`.
 
 ## Deploy
 
-Fill in the D1 `database_id` in `wrangler.jsonc` first, then:
+The D1 `database_id` is already set in `wrangler.jsonc`. Fill the remote database once, and again whenever
+the data should change:
 
 ```bash
 npm run db:migrate:remote
 npm run sync -- --target=remote
+```
+
+The Worker is deployed by Cloudflare Workers Builds from the Git repository. Settings in the dashboard
+(Workers & Pages → `binyanim` → Settings → Build):
+
+| Setting | Value |
+| --- | --- |
+| Worker name | `binyanim`. It must match `name` in `wrangler.jsonc`. |
+| Build command | `npm run build` |
+| Deploy command | `npx wrangler deploy` |
+
+`npm run build` runs the Vite build, which writes the Worker's deploy config (`dist/binyanim/wrangler.json`,
+pointed to by `.wrangler/deploy/config.json`). `wrangler deploy` then uploads that build: the Worker and the
+client assets.
+
+To deploy by hand from this machine instead:
+
+```bash
 npm run deploy
 ```
 

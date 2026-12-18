@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { noteLicence, noteModels } from '../../src/breakdown/breakdown';
 import { rootRadicals } from '../../src/shared/hebrew';
 import type { Binyan, RootNote } from '../../src/shared/types';
-import { buildRows, type PealimEntry } from './build-rows';
+import { buildRows, type BuildResult, type PealimEntry } from './build-rows';
 import { PEALIM_CONFIG, wranglerExec, type D1Exec } from './d1-exec';
 import { emitDataSql, emitPageCacheSql, emitSwapSql } from './emit-sql';
 import { parsePealimPage, withRadicals, type PealimPage } from './pealim-page';
@@ -82,7 +82,7 @@ export async function httpFetchPage(url: string): Promise<string> {
   return res.text();
 }
 
-function noteLines(entries: PealimEntry[], pages: Map<string, PealimPage>): string[] {
+function noteLines(entries: PealimEntry[], pages: Map<string, PealimPage>, coverage: BuildResult['noteCoverage']): string[] {
   const byText = new Map<string, { note: RootNote; radicals: number; roots: Set<string> }>();
   for (const e of entries) {
     const count = rootRadicals(e.root.normalize('NFC')).length;
@@ -97,7 +97,8 @@ function noteLines(entries: PealimEntry[], pages: Map<string, PealimPage>): stri
   for (const [text, { note, radicals, roots }] of byText) {
     const licence = [...noteLicence(note, radicals), ...noteModels(note, radicals)];
     if (licence.length === 0) nothing++;
-    lines.push(`note "${text}": roots ${roots.size}, licenses ${licence.length ? licence.join('/') : 'nothing'}`);
+    const c = coverage.get(text) ?? { forms: 0, explained: 0 };
+    lines.push(`note "${text}": roots ${roots.size}, licenses ${licence.length ? licence.join('/') : 'nothing'}, explained ${c.explained}/${c.forms}`);
   }
   lines.push(`notes that license nothing: ${nothing}`);
   return lines;
@@ -147,7 +148,7 @@ export async function runSync(deps: SyncDeps, opts: SyncOptions): Promise<{ repo
     const pct = c.forms === 0 ? 0 : Math.round((100 * c.explained) / c.forms);
     lines.push(`${binyan}: verbs ${verbs}, forms ${c.forms}, explained ${c.explained} (${pct}%)`);
   }
-  lines.push(...noteLines(usable, pages));
+  lines.push(...noteLines(usable, pages, result.noteCoverage));
   for (const s of [...skipped, ...result.skipped]) lines.push(`skipped ${s.slug}: ${s.reason}`);
   lines.push(`pages fetched ${fetched}, cached ${cached}`);
 
@@ -198,9 +199,12 @@ export function parseArgs(argv: string[]): CliArgs {
 
 const HELP = 'usage: npm run sync -- --target=local|remote [--delay=ms] [--limit=n] [--dry-run]';
 
+/** `--help` in any form (`--help`, `--help=…`) only prints the usage; it never runs the sync. */
+export const wantsHelp = (argv: string[]): boolean => argv.some((a) => a === '--help' || a.startsWith('--help='));
+
 async function main(): Promise<void> {
   const argv = process.argv.slice(2);
-  if (argv.includes('--help')) { console.log(HELP); return; }
+  if (wantsHelp(argv)) { console.log(HELP); return; }
   const cli = parseArgs(argv);
   const deps: SyncDeps = {
     pealim: wranglerExec('remote', { readOnly: true, config: PEALIM_CONFIG }),

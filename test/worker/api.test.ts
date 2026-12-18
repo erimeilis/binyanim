@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs';
 import Database from 'better-sqlite3';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildRows, type PealimEntry } from '../../scripts/sync/build-rows';
 import { emitDataSql, emitSwapSql } from '../../scripts/sync/emit-sql';
 import { parsePealimPage } from '../../scripts/sync/pealim-page';
 import type { RootListItem, RootView, SearchHit } from '../../src/shared/types';
 import app from '../../src/worker/index';
+import { FORM_SEARCH_SQL, getRoot } from '../../src/worker/queries';
 import { d1 } from '../helpers/d1';
 
 const entries: PealimEntry[] = JSON.parse(readFileSync('test/fixtures/entries.json', 'utf8'));
@@ -58,6 +59,31 @@ describe('GET /api/root/:key', () => {
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ error: 'not found' });
   });
+  it('resolves a root key written the Pealim way, pointed, or not NFC', async () => {
+    // The last one is pointed in Pealim's order (letter + dagesh + vowel), which is not NFC.
+    for (const k of ['ד־ב־ר', 'ד-ב-ר', 'דִּבֵּר', '\u05D3\u05BC\u05B4\u05D1\u05BC\u05B5\u05E8']) {
+      const res = await raw('/api/root/' + encodeURIComponent(k));
+      expect(res.status, k).toBe(200);
+      expect(((await res.json()) as RootView).key).toBe('דבר');
+    }
+    // U+FB2A (shin with its dot, one code point) is not NFC; it names the shin root.
+    const shin = (await get('/api/root/' + encodeURIComponent('\uFB2Aבר'))) as RootView;
+    expect(shin.verbs.map((v) => v.slug)).toEqual(['shin-break']);
+  });
+  it('404s on a malformed escape after an otherwise valid key, as the client does', async () => {
+    for (const path of ['/api/root/' + encodeURIComponent('דבר') + '%E0', '/api/root/' + encodeURIComponent('דבר') + '%ZZ']) {
+      const res = await raw(path);
+      expect(res.status, path).toBe(404);
+      expect(await res.json()).toEqual({ error: 'not found' });
+    }
+  });
+  it('404s on a key with a character a root may not hold (spaces included), instead of aliasing a real root', async () => {
+    for (const k of ['abcדבר123', 'דבר!', 'ד ב ר', 'דבר.', '־', 'ד׀ב׀ר']) {
+      const res = await raw('/api/root/' + encodeURIComponent(k));
+      expect(res.status, k).toBe(404);
+      expect(await res.json()).toEqual({ error: 'not found' });
+    }
+  });
   it('keeps shin and sin roots apart', async () => {
     const shin = (await get('/api/root/' + encodeURIComponent('שׁבר'))) as RootView;
     const sin = (await get('/api/root/' + encodeURIComponent('שׂבר'))) as RootView;
@@ -71,6 +97,23 @@ describe('GET /api/search', () => {
     for (const q of ['דיברתי', 'דִּבַּרְתִּי', 'דברתי']) {
       expect((await search(q))[0]).toMatchObject({ key: 'דבר', binyan: 'piel', matched: { kind: 'form', slot: 'past.1s' } });
     }
+  });
+  it('finds an imperative by its everyday spelling', async () => {
+    for (const q of ['היכנס', 'היכנס!']) {
+      expect((await search(q))[0], q).toMatchObject({ slug: '918-lehikanes', matched: { kind: 'form', slot: 'imperative.2ms' } });
+    }
+    expect((await search('היכנסו'))[0]).toMatchObject({ slug: '918-lehikanes', matched: { kind: 'form', slot: 'imperative.2mp' } });
+    expect((await search('כתוב'))[0]).toMatchObject({ slug: '1-lichtov', matched: { kind: 'form', slot: 'imperative.2ms' } });
+  });
+  it('ignores final letters: a regular letter at the end, a final letter inside (plan: דברים vs דברימ)', async () => {
+    expect(await search('דברימ')).toEqual(await search('דברים'));
+    const clean = await search('דיברתם');
+    expect(clean[0]).toMatchObject({ slug: '2-ledaber', matched: { kind: 'form', slot: 'past.2mp' } });
+    expect(await search('דיברתמ')).toEqual(clean);
+    expect(await search('לתרגמ')).toEqual(await search('לתרגם'));
+    expect((await search('לתרגמ'))[0]).toMatchObject({ slug: '2401-letargem', matched: { kind: 'form', slot: 'infinitive' } });
+    expect(await search('תרגםתי')).toEqual(await search('תרגמתי'));
+    expect((await search('תרגםתי'))[0]).toMatchObject({ slug: '2401-letargem', matched: { kind: 'form', slot: 'past.1s' } });
   });
   it('finds a root however it is written', async () => {
     for (const q of ['ד־ב־ר', 'ד-ב-ר', 'ד ב ר', 'דבר']) {
@@ -150,5 +193,83 @@ describe('GET /api/roots', () => {
     const res = await raw('/api/roots');
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: 'letter required' });
+  });
+});
+
+describe('D1 errors', () => {
+  const broken = {
+    DB: {
+      prepare: () => { throw new Error('D1_ERROR: database unavailable'); },
+      batch: async () => { throw new Error('D1_ERROR: database unavailable'); },
+    } as unknown as D1Database,
+    ASSETS: {} as Fetcher,
+  };
+  it.each([
+    '/api/root/' + encodeURIComponent('דבר'),
+    '/api/search?q=' + encodeURIComponent('דבר'),
+    '/api/search?q=speak',
+    '/api/roots?letter=' + encodeURIComponent('ד'),
+  ])('%s answers 503 JSON that no cache keeps', async (path) => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const res = await app.request(path, {}, broken);
+    expect(res.status).toBe(503);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(await res.json()).toEqual({ error: 'unavailable' });
+    expect(errors).toHaveBeenCalled();
+    errors.mockRestore();
+  });
+});
+
+describe('Hebrew form search query plan', () => {
+  it('looks up forms by (version, everyday) and (version, plain), never by version alone', () => {
+    const db = new Database(':memory:');
+    db.exec(readFileSync('migrations/0001_init.sql', 'utf8'));
+    const steps = (db.prepare('EXPLAIN QUERY PLAN ' + FORM_SEARCH_SQL).all('a', 'b', 'a', 'b') as { detail: string }[]).map((s) => s.detail);
+    expect(steps).toContain('SEARCH f USING INDEX idx_forms_everyday (version=? AND everyday=?)');
+    expect(steps).toContain('SEARCH f USING INDEX idx_forms_plain (version=? AND plain=?)');
+    for (const s of steps) {
+      expect(s).not.toMatch(/^SCAN f\b/);
+      expect(s).not.toMatch(/^SEARCH f USING INDEX \w+ \(version=\?\)$/);
+    }
+  });
+});
+
+describe('getRoot during a swap', () => {
+  // Version 2 holds the same data with the verb ids reversed, so forms of one version attach to the wrong verbs of the other.
+  const reversed = { ...result, verbs: [...result.verbs].reverse() };
+  const formOf = (slug: string, voice: string) => result.forms.find((f) => f.verbRef === `${slug}:${voice}` && f.slot === 'past.3ms')?.form;
+
+  /** A D1 whose swap to version 2 lands just before the n-th call that reaches the database (a direct read or a batch). */
+  const racing = (n: number) => {
+    const db = new Database(':memory:');
+    db.exec(readFileSync('migrations/0001_init.sql', 'utf8'));
+    for (const f of emitDataSql(result, 1, 500)) db.exec(f);
+    db.exec(emitSwapSql(1));
+    for (const f of emitDataSql(reversed, 2, 500)) db.exec(f);
+    const inner = d1(db);
+    let calls = 0;
+    const tick = () => { if (++calls === n) db.exec(emitSwapSql(2)); };
+    const wrap = (stmt: any): any => ({
+      ...stmt,
+      bind: (...args: unknown[]) => wrap(stmt.bind(...args)),
+      first: async () => { tick(); return stmt.first(); },
+      all: async () => { tick(); return stmt.all(); },
+      run: async () => { tick(); return stmt.run(); },
+    });
+    const outer = {
+      prepare: (sql: string) => wrap(inner.prepare(sql)),
+      batch: async (statements: any[]) => { tick(); return inner.batch(statements); },
+    } as unknown as D1Database;
+    return { db: outer, calls: () => calls };
+  };
+
+  it.each([1, 2, 3])('never mixes versions when the swap lands before call %i', async (n) => {
+    const r = racing(n);
+    const root = (await getRoot(r.db, 'דבר'))!;
+    expect(r.calls()).toBe(1);
+    expect(root.verbs.length).toBeGreaterThan(0);
+    for (const v of root.verbs) {
+      expect(v.forms.find((f) => f.slot === 'past.3ms')?.form, `${v.slug}:${v.voice}`).toBe(formOf(v.slug, v.voice));
+    }
   });
 });
