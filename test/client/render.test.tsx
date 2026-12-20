@@ -7,10 +7,15 @@ import Home from '../../src/client/pages/Home';
 import { BINYANIM } from '../../content/binyanim';
 
 describe('render', () => {
-  it('EndingsTable shows the past endings', () => {
+  it('EndingsTable shows one tense tab at a time, Present first, with person labels', () => {
     const html = renderToString(<EndingsTable />);
-    expect(html).toContain('תי');
-    expect(html).toContain('past · I');
+    const tabs = [...html.matchAll(/role="tab"[^>]*>([^<]*)</g)].map((m) => m[1]);
+    expect(tabs).toEqual(['Present', 'Past', 'Future', 'Imperative', 'Infinitive']);
+    expect(html).toMatch(/aria-selected="true"[^>]*>Present</);
+    expect(html).toContain('ים');
+    expect(html).toContain('m. pl.');
+    expect(html).not.toContain('תי');
+    expect(html).not.toContain('present ·');
   });
   it('Footer credits Pealim with a link', () => {
     const html = renderToString(<Footer />);
@@ -29,6 +34,7 @@ describe('render', () => {
     expect(html.match(/data-arm="/g)).toHaveLength(7);
     expect(html).toContain('href="/roots"');
     expect(html).toContain('dir="auto"');
-    expect(html).toContain('תי');
+    expect(html).toContain('Endings by tense and person');
+    expect(html).toContain('ים');
   });
 });

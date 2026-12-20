@@ -1,24 +1,14 @@
-import { Fragment, useId, useState, type KeyboardEvent } from 'react';
+import { Fragment, useState } from 'react';
 import { BINYANIM } from '../../../content/binyanim';
-import { SLOT_LABEL, SLOTS } from '../../../content/endings';
+import { SLOTS } from '../../../content/endings';
 import { plain } from '../../shared/hebrew';
 import type { FormSlot, RootNote, Tense, VerbView } from '../../shared/types';
 import { verbMeaning } from '../../shared/verbMeaning';
 import BreakdownView from './BreakdownView';
 import FormText from './FormText';
-import PersonIcon from './PersonIcon';
-
-const TENSES: { id: Tense; title: string }[] = [
-  { id: 'present', title: 'Present' },
-  { id: 'past', title: 'Past' },
-  { id: 'future', title: 'Future' },
-  { id: 'imperative', title: 'Imperative' },
-  { id: 'infinitive', title: 'Infinitive' },
-];
+import TenseTabs, { PersonLabel, TENSES, tenseOf } from './TenseTabs';
 
 const SLOT_ORDER = new Map(SLOTS.map((s, i) => [s, i]));
-
-const tenseOf = (slot: FormSlot): Tense => slot.split('.')[0] as Tense;
 
 /** The tense tab the user is on, and the open form and verb it was decided for. */
 export interface TabState { chosen: Tense | null; selected: FormSlot | null; verbId: number }
@@ -51,9 +41,6 @@ export default function VerbForms({ verb, selected, onFormTap, onFormClose, note
     ...tense,
     rows: forms.filter((f) => tenseOf(f.slot) === tense.id),
   })).filter((tense) => tense.rows.length > 0);
-  const id = useId();
-  const tabId = (tense: Tense) => `${id}-tab-${tense}`;
-  const panelId = (tense: Tense) => `${id}-panel-${tense}`;
   const [tab, setTab] = useState<TabState>(() => tabFollowing(null, selected, verb.id));
   const current = tabFollowing(tab, selected, verb.id);
   if (current !== tab) setTab(current);
@@ -63,20 +50,6 @@ export default function VerbForms({ verb, selected, onFormTap, onFormClose, note
   const choose = (chosen: Tense) => {
     setTab({ ...current, chosen });
     if (selected && tenseOf(selected) !== chosen) onFormClose?.();
-  };
-  const onTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    let next: number;
-    switch (event.key) {
-      case 'ArrowLeft': next = (index - 1 + tenses.length) % tenses.length; break;
-      case 'ArrowRight': next = (index + 1) % tenses.length; break;
-      case 'Home': next = 0; break;
-      case 'End': next = tenses.length - 1; break;
-      default: return;
-    }
-    event.preventDefault();
-    const tense = tenses[next].id;
-    choose(tense);
-    event.currentTarget.ownerDocument.getElementById(tabId(tense))?.focus();
   };
 
   return (
@@ -97,50 +70,18 @@ export default function VerbForms({ verb, selected, onFormTap, onFormClose, note
       </header>
       <p className="text-sm text-stone-600 dark:text-stone-300">Tap a form to see how it is built.</p>
       {active && (
-        <div role="tablist" aria-label="Tense" className="flex overflow-x-auto border-b border-stone-200 dark:border-stone-700">
-          {tenses.map((tense, index) => (
-            <button
-              key={tense.id}
-              type="button"
-              role="tab"
-              id={tabId(tense.id)}
-              aria-selected={tense === active}
-              aria-controls={panelId(tense.id)}
-              tabIndex={tense === active ? 0 : -1}
-              onClick={() => choose(tense.id)}
-              onKeyDown={(event) => onTabKeyDown(event, index)}
-              className={`min-h-11 shrink-0 cursor-pointer whitespace-nowrap border-b-2 px-2 text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 ${
-                tense === active ? 'border-stone-700 dark:border-stone-300 font-semibold text-stone-900 dark:text-stone-100' : 'border-transparent text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800'
-              }`}
-            >
-              {tense.title}
-            </button>
-          ))}
-        </div>
-      )}
-      {tenses.map((tense) => (
-        <div
-          key={tense.id}
-          role="tabpanel"
-          id={panelId(tense.id)}
-          aria-labelledby={tabId(tense.id)}
-          hidden={tense !== active}
-          tabIndex={tense === active ? 0 : undefined}
-        >
-          {tense === active && (
+        <TenseTabs tenses={tenses.map((t) => t.id)} active={active.id} onChoose={choose}>
+          {() => (
             <table className="w-full border-collapse">
               <tbody>
-                {tense.rows.map((f) => {
+                {active.rows.map((f) => {
                   const open = f.slot === selected;
                   const everyday = f.everyday !== '' && f.everyday !== plain(f.form) ? f.everyday : null;
                   return (
                     <Fragment key={f.slot}>
                       <tr className="border-t border-stone-200 dark:border-stone-700">
                         <th scope="row" className="w-32 py-1 pr-2 text-left align-middle font-normal">
-                          <span className="flex items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
-                            <PersonIcon slot={f.slot} />
-                            {SLOT_LABEL[f.slot]?.split(' · ').at(-1)}
-                          </span>
+                          <PersonLabel slot={f.slot} />
                         </th>
                         <td className="py-1">
                           <button
@@ -174,8 +115,8 @@ export default function VerbForms({ verb, selected, onFormTap, onFormClose, note
               </tbody>
             </table>
           )}
-        </div>
-      ))}
+        </TenseTabs>
+      )}
     </section>
   );
 }
