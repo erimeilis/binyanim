@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildRows, type PealimEntry } from '../../scripts/sync/build-rows';
 import { emitDataSql, emitSwapSql } from '../../scripts/sync/emit-sql';
 import { parsePealimPage } from '../../scripts/sync/pealim-page';
-import type { RootListItem, RootView, SearchHit } from '../../src/shared/types';
+import type { RootListItem, RootStats, RootView, SearchHit } from '../../src/shared/types';
 import app from '../../src/worker/index';
 import { FORM_SEARCH_SQL, getRoot } from '../../src/worker/queries';
 import { d1 } from '../helpers/d1';
@@ -188,6 +188,18 @@ describe('GET /api/roots', () => {
   it('lists roots by first letter', async () => {
     const list = (await get('/api/roots?letter=' + encodeURIComponent('ד'))) as RootListItem[];
     expect(list[0]).toMatchObject({ key: 'דבר', binyanCount: 4 });
+  });
+  it('gives each root the meaning of its most basic active verb: Pi\'el before Hif\'il when there is no Pa\'al', async () => {
+    const list = (await get('/api/roots?letter=' + encodeURIComponent('ד'))) as RootListItem[];
+    expect(list.find((r) => r.key === 'דבר')!.meaning).toBe('to speak, to talk');
+  });
+  it('counts all roots and the productive ones (in 4 or more binyanim)', async () => {
+    const stats = (await get('/api/roots/stats')) as RootStats;
+    const letters = ['ד', 'כ', 'ע', 'י', 'ק', 'ש', 'ת'];
+    const all = (await Promise.all(letters.map((l) => get('/api/roots?letter=' + encodeURIComponent(l))))).flat() as RootListItem[];
+    expect(stats.roots).toBe(all.length);
+    expect(stats.productive).toBe(all.filter((r) => r.binyanCount >= 4).length);
+    expect(stats.productive).toBeGreaterThan(0);
   });
   it('requires a letter', async () => {
     const res = await raw('/api/roots');

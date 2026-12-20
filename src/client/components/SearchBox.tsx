@@ -56,10 +56,10 @@ export default function SearchBox({ navigate, initial = '', onResults }: {
         onChange={(e) => setQ(e.target.value)}
         placeholder="Search a verb form, root or meaning"
         aria-label="Search"
-        className="w-full rounded border border-stone-400 px-3 py-2 text-lg"
+        className="w-full rounded border border-stone-400 dark:border-stone-500 bg-white dark:bg-stone-900 placeholder:text-stone-600 dark:placeholder:text-stone-400 px-3 py-2 text-lg"
       />
-      {state === 'loading' && <p role="status" className="mt-1 text-sm text-stone-600">Searching…</p>}
-      {state === 'error' && <p role="alert" className="mt-1 text-sm text-red-700">Search failed — try again.</p>}
+      {state === 'loading' && <p role="status" className="mt-1 text-sm text-stone-600 dark:text-stone-300">Searching…</p>}
+      {state === 'error' && <p role="alert" className="mt-1 text-sm text-red-700 dark:text-red-300">Search failed — try again.</p>}
     </form>
   );
 }

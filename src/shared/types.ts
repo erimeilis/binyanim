@@ -21,7 +21,10 @@ export interface VerbView {
   forms: FormView[];
 }
 export interface RootView { key: string; root: string; radicals: string[]; notes: RootNote[]; verbs: VerbView[] }
-export interface RootListItem { key: string; root: string; binyanCount: number }
+/** One root in a letter's list; `meaning` is the meaning of its most basic active verb (Pa'al first). */
+export interface RootListItem { key: string; root: string; binyanCount: number; meaning: string | null }
+/** How many roots the site has, and how many of them are productive (see shared/productive). */
+export interface RootStats { roots: number; productive: number }
 export interface SearchHit {
   key: string;
   root: string;

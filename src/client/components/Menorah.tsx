@@ -45,11 +45,11 @@ function Drawing({ empty }: { empty: (b: Binyan) => boolean }) {
       height="100%"
       aria-hidden="true"
       focusable="false"
-      className="absolute inset-0 h-full w-full text-stone-800"
+      className="absolute inset-0 h-full w-full text-stone-800 dark:text-stone-300"
     >
       <rect x={0} y={STEM_Y - 160} width={BASE_W} height={320} fill="currentColor" />
       {ARMS.map((arm) => (
-        <g key={arm.binyan} data-arm={arm.binyan} data-empty={empty(arm.binyan) ? 'true' : 'false'} className={empty(arm.binyan) ? 'opacity-40' : ''}>
+        <g key={arm.binyan} data-arm={arm.binyan} data-empty={empty(arm.binyan) ? 'true' : 'false'} className={`${arm.zone === 'passive' ? 'dark:text-sky-300' : 'dark:text-amber-300'} ${empty(arm.binyan) ? 'opacity-40 dark:opacity-60' : ''}`}>
           <path d={armPath(arm)} fill="none" stroke="currentColor" strokeWidth={6} vectorEffect="non-scaling-stroke" />
           <polygon points={cone(arm.y)} fill="currentColor" />
         </g>
@@ -100,10 +100,10 @@ export default function Menorah({ root, selected, onSelect }: {
   const zoneLabel = 'pointer-events-none absolute left-1.5 text-[0.625rem] font-semibold uppercase tracking-wide';
   return (
     <figure
-      className="relative overflow-hidden rounded-lg border border-stone-200"
-      style={{ backgroundImage: 'linear-gradient(to bottom, #e0f2fe 50%, #fef3c7 50%)' }}
+      className="relative overflow-hidden rounded-lg border border-stone-200 dark:border-stone-700 [--passive:#e0f2fe] [--active:#fef3c7] dark:[--passive:#172c3b] dark:[--active:#362714]"
+      style={{ backgroundImage: 'linear-gradient(to bottom, var(--passive) 50%, var(--active) 50%)' }}
     >
-      <div className={`${zoneLabel} top-0.5 text-sky-900`}>Passive</div>
+      <div className={`${zoneLabel} top-0.5 text-sky-900 dark:text-sky-200`}>Passive</div>
       <div className="grid grid-cols-[4rem_minmax(0,1fr)] sm:grid-cols-[6rem_minmax(0,1fr)]">
         <div className="relative">
           <Drawing empty={empty} />
@@ -118,7 +118,7 @@ export default function Menorah({ root, selected, onSelect }: {
               <li
                 key={arm.binyan}
                 data-row={arm.binyan}
-                className={`flex min-h-16 flex-col justify-center py-1 pr-2 pl-1.5 ${isEmpty ? 'opacity-40' : ''} ${open ? 'bg-white/60' : ''}`}
+                className={`flex min-h-16 flex-col justify-center py-1 pr-2 pl-1.5 ${isEmpty ? 'opacity-40 dark:opacity-100 dark:text-stone-400' : ''} ${open ? 'bg-white/60 dark:bg-stone-700' : ''}`}
               >
                 <div className="flex flex-wrap items-baseline gap-x-2">
                   <span className="font-semibold">{info.name}</span>
@@ -127,7 +127,7 @@ export default function Menorah({ root, selected, onSelect }: {
                   </span>
                   <Pattern display={info.display.past ?? ''} radicals={root?.radicals ?? []} />
                 </div>
-                <p className="text-xs leading-snug text-stone-700">{info.sense}</p>
+                <p className="text-xs leading-snug text-stone-700 dark:text-inherit">{info.sense}</p>
                 {verbs.length > 0 && (
                   <ul className="mt-1 space-y-0.5">
                     {verbs.map((v) => {
@@ -138,7 +138,7 @@ export default function Menorah({ root, selected, onSelect }: {
                             to={{ name: 'root', key: root!.key, binyan: v.binyan, slug: v.slug, form: null }}
                             navigate={onSelect ? () => onSelect({ binyan: v.binyan, slug: v.slug }) : undefined}
                             current={current}
-                            className={`-mx-1 inline-flex min-h-11 flex-wrap items-baseline gap-x-2 cursor-pointer rounded px-1 py-0.5 hover:bg-white/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-600 ${current ? 'bg-white ring-1 ring-stone-400' : ''}`}
+                            className={`-mx-1 inline-flex min-h-11 flex-wrap items-baseline gap-x-2 cursor-pointer rounded px-1 py-0.5 hover:bg-white/80 dark:hover:bg-stone-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-600 dark:focus-visible:ring-stone-300 ${current ? 'bg-white ring-1 ring-stone-400 dark:bg-stone-800 dark:ring-stone-400' : ''}`}
                           >
                             <span className="text-xl" dir="rtl" lang="he">
                               {v.lemma}
@@ -155,7 +155,7 @@ export default function Menorah({ root, selected, onSelect }: {
           })}
         </ol>
       </div>
-      <div className={`${zoneLabel} bottom-0.5 text-amber-900`}>Active</div>
+      <div className={`${zoneLabel} bottom-0.5 text-amber-900 dark:text-amber-200`}>Active</div>
     </figure>
   );
 }

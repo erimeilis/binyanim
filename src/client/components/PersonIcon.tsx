@@ -19,15 +19,22 @@ export function parseSlotPerson(slot: FormSlot): SlotPerson {
 /**
  * Tint                       HSL hue   WCAG contrast (white / stone-100 / sky-100 / amber-100)
  * Indigo-violet #5b5fa8       236.88°    5.76 / 5.28 / 5.02 / 5.17
- * Terracotta-rose #b06065     356.25°    4.46 / 4.09 / 3.89 / 4.01
+ * Rose #db4f72                344.8°     3.91 / 3.58 / 3.41 / 3.51 (18° from the root purple, far lighter and more saturated)
  * Warm grey #746861            22.11°    5.39 / 4.94 / 4.70 / 4.84
  * First-person halo #e7e0dc    21.82°    1.30 / 1.20 / 1.14 / 1.17
  * Warm grey against the halo is 4.13:1.
  * Root hues: #0072b2 201.57°, #b34f00 26.48°, #007c5b 164.03°, #b34481 327.03°.
+ * Dark tints: indigo-violet #a9adf3, rose #ff91ac, warm grey #c6b7ad.
+ * They pass 7.19:1, 7.15:1 and 7.79:1 respectively against stone-800.
+ * The first-person halo has a #3e342f fill and #a4958c outline (5.24:1 against stone-800);
+ * the warm grey figure has 6.20:1 against the fill.
  * Torso shape carries gender independently of tint.
  */
-const TINT = { m: '#5b5fa8', f: '#b06065', none: '#746861' };
-const HALO = '#e7e0dc';
+const TINT = {
+  m: 'text-[#5b5fa8] dark:text-[#a9adf3]',
+  f: 'text-[#db4f72] dark:text-[#ff91ac]',
+  none: 'text-[#746861] dark:text-[#c6b7ad]',
+};
 
 export default function PersonIcon({ slot }: { slot: FormSlot }) {
   const { person, number, gender } = parseSlotPerson(slot);
@@ -39,12 +46,12 @@ export default function PersonIcon({ slot }: { slot: FormSlot }) {
   const front = person === 2 ? 16 : number === 'pl' ? 10.5 : 14;
 
   return (
-    <svg aria-hidden="true" viewBox="0 0 28 28" className="size-7 shrink-0" fill={TINT[gender]}>
+    <svg aria-hidden="true" viewBox="0 0 28 28" className={`size-7 shrink-0 ${TINT[gender]}`} fill="currentColor">
       {number === null ? (
         <rect x="10" y="13" width="8" height="2" rx="1" />
       ) : (
         <>
-          {person === 1 && <circle cx="14" cy="14" r="13" fill={HALO} />}
+          {person === 1 && <circle cx="14" cy="14" r="13" className="fill-[#e7e0dc] dark:fill-[#3e342f] dark:stroke-[#a4958c]" />}
           {person === 2 && (
             <path d="M2.5 2h5a2 2 0 0 1 2 2v2.5l2 5L6.5 9h-4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z" />
           )}

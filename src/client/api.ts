@@ -1,4 +1,4 @@
-import type { RootListItem, RootView, SearchHit } from '../shared/types';
+import type { RootListItem, RootStats, RootView, SearchHit } from '../shared/types';
 
 async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url);
@@ -20,5 +20,7 @@ export async function fetchRoot(key: string): Promise<RootView | null> {
 
 export const fetchRoots = (letter: string) =>
   getJson<RootListItem[]>(`/api/roots?letter=${encodeURIComponent(letter)}`);
+
+export const fetchRootStats = () => getJson<RootStats>('/api/roots/stats');
 
 export const fetchSearch = (q: string) => getJson<SearchHit[]>(`/api/search?q=${encodeURIComponent(q)}`);

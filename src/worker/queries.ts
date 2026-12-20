@@ -2,7 +2,8 @@ import { BINYANIM } from '../../content/binyanim';
 import { SLOTS } from '../../content/endings';
 import { ACTIVE_VERSION_SQL, activeVersionSql } from '../../scripts/sync/emit-sql';
 import { baseLetter, plain, withFinalLetters } from '../shared/hebrew';
-import type { Binyan, Breakdown, FormSlot, FormView, RootListItem, RootNote, RootView, SearchHit, VerbView } from '../shared/types';
+import { PRODUCTIVE_MIN } from '../shared/productive';
+import type { Binyan, Breakdown, FormSlot, FormView, RootListItem, RootNote, RootStats, RootView, SearchHit, VerbView } from '../shared/types';
 
 const MAX_HITS = 50;
 const BINYAN_ORDER = new Map<string, number>(BINYANIM.map((b, i) => [b.id, i]));
@@ -79,16 +80,31 @@ export async function getRoot(db: D1Database, key: string): Promise<RootView | n
   };
 }
 
+/** The binyanim whose meaning stands for the whole root, most basic first. */
+const BASIC_BINYAN_ORDER = `CASE v.binyan WHEN 'paal' THEN 0 WHEN 'piel' THEN 1 WHEN 'hifil' THEN 2 WHEN 'nifal' THEN 3 ELSE 4 END`;
+
 export async function listRoots(db: D1Database, letter: string): Promise<RootListItem[]> {
   const rows = (
     await db
       .prepare(
-        `SELECT key, root, binyan_count FROM roots WHERE ${ACTIVE_VERSION_SQL} AND first_letter = ? ORDER BY root`,
+        `SELECT r.key, r.root, r.binyan_count,
+           (SELECT v.translation FROM verbs v
+              WHERE v.version = r.version AND v.root_key = r.key AND v.voice = 'active' AND v.translation IS NOT NULL
+              ORDER BY ${BASIC_BINYAN_ORDER}, v.id LIMIT 1) AS meaning
+         FROM roots r WHERE ${activeVersionSql('r.version')} AND r.first_letter = ? ORDER BY r.root`,
       )
       .bind(letter.normalize('NFC'))
-      .all<{ key: string; root: string; binyan_count: number }>()
+      .all<{ key: string; root: string; binyan_count: number; meaning: string | null }>()
   ).results;
-  return rows.map((r) => ({ key: r.key, root: r.root, binyanCount: r.binyan_count }));
+  return rows.map((r) => ({ key: r.key, root: r.root, binyanCount: r.binyan_count, meaning: r.meaning }));
+}
+
+export async function rootStats(db: D1Database): Promise<RootStats> {
+  const row = await db
+    .prepare(`SELECT COUNT(*) AS roots, COALESCE(SUM(binyan_count >= ?), 0) AS productive FROM roots WHERE ${ACTIVE_VERSION_SQL}`)
+    .bind(PRODUCTIVE_MIN)
+    .first<{ roots: number; productive: number }>();
+  return { roots: row?.roots ?? 0, productive: row?.productive ?? 0 };
 }
 
 const escapeLike = (s: string): string => s.replace(/[\\%_]/g, (c) => '\\' + c);

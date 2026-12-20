@@ -32,7 +32,7 @@ function RootHeading({ root }: { root: RootView }) {
       <h1 className="text-4xl font-bold" dir="rtl" lang="he">
         {root.radicals.length > 0 ? <RootLetters radicals={root.radicals} /> : root.root}
       </h1>
-      <p className="text-sm text-stone-600">
+      <p className="text-sm text-stone-600 dark:text-stone-300">
         Root in {filled} of 7 binyanim.
       </p>
     </header>
@@ -83,7 +83,7 @@ export default function RootPage({ route, initial, navigate, onResults }: {
 
   if (current === undefined) return <p role="status">Loading…</p>;
   if (current === null) return <RootNotFound navigate={navigate} onResults={onResults} />;
-  if (current === 'error') return <p role="alert" className="text-red-700">Could not load this root — try again.</p>;
+  if (current === 'error') return <p role="alert" className="text-red-700 dark:text-red-300">Could not load this root — try again.</p>;
 
   const root = current;
   const verb = route.binyan && route.slug ? root.verbs.find((v) => v.binyan === route.binyan && v.slug === route.slug) : undefined;
@@ -105,13 +105,13 @@ export default function RootPage({ route, initial, navigate, onResults }: {
       <RootNotes notes={root.notes} highlight={highlight} />
       <div className="space-y-6 md:grid md:grid-cols-2 md:items-start md:gap-6 md:space-y-0">
         <Menorah root={root} selected={verb ? { binyan: verb.binyan, slug: verb.slug } : null} onSelect={select} />
-        <div ref={formsRef} className="scroll-mt-4">
+        <div ref={formsRef} className="min-w-0 scroll-mt-4">
           {verb ? (
             <VerbForms verb={verb} selected={form ? form.slot : null} onFormTap={tapForm} onFormClose={closeForm} notes={root.notes} radicals={root.radicals} />
           ) : route.binyan ? (
-            <p className="text-stone-600">That verb is not on this root. Tap a verb on the menorah.</p>
+            <p className="text-stone-600 dark:text-stone-300">That verb is not on this root. Tap a verb on the menorah.</p>
           ) : (
-            <p className="text-stone-600">Tap a verb on the menorah to see all its forms and how each one is built.</p>
+            <p className="text-stone-600 dark:text-stone-300">Tap a verb on the menorah to see all its forms and how each one is built.</p>
           )}
         </div>
       </div>

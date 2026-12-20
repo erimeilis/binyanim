@@ -1,1 +1,24 @@
 @import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    color-scheme: light;
+    @apply bg-white text-stone-900;
+  }
+
+  :root.dark {
+    color-scheme: dark;
+    @apply bg-stone-950 text-stone-100;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-stone-600);
+    outline-offset: 2px;
+  }
+
+  .dark :focus-visible {
+    outline-color: var(--color-stone-400);
+  }
+}

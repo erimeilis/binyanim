@@ -13,7 +13,7 @@ import RootNotes from '../../src/client/components/RootNotes';
 import { autoRoute } from '../../src/client/components/SearchBox';
 import VerbForms, { tabFollowing } from '../../src/client/components/VerbForms';
 import { slotPattern } from '../../src/client/patternSlots';
-import { AFFIX_BG_SHADE, AFFIX_TEXT, NEUTRAL_TEXT, RADICAL_BORDER, RADICAL_DECORATION, RADICAL_HEX, RADICAL_TEXT } from '../../src/client/radicalColors';
+import { AFFIX_BG_SHADE, AFFIX_TEXT, NEUTRAL_TEXT, RADICAL_BORDER, RADICAL_DARK_HEX, RADICAL_DECORATION, RADICAL_HEX, RADICAL_TEXT } from '../../src/client/radicalColors';
 import RootPage, { RootNotFound } from '../../src/client/pages/RootPage';
 import type { Route } from '../../src/client/router';
 import type { FormView, RootView, SearchHit } from '../../src/shared/types';
@@ -117,7 +117,7 @@ describe('Menorah', () => {
     expect(links.length).toBeGreaterThan(1);
     for (const c of links) {
       expect(c).not.toMatch(/underline|decoration|border-b/);
-      for (const cls of ['cursor-pointer', 'rounded', 'hover:bg-white/80', 'focus-visible:ring-2']) expect(c.split(' ')).toContain(cls);
+      for (const cls of ['cursor-pointer', 'rounded', 'hover:bg-white/80', 'dark:hover:bg-stone-800', 'focus-visible:ring-2']) expect(c.split(' ')).toContain(cls);
     }
   });
   it('no element in src/client underlines Hebrew-bearing links', () => {
@@ -248,7 +248,7 @@ describe('VerbForms', () => {
     expect(rows).toContain('I');
     expect(html.replace(/<[^>]+>/g, '')).toContain(he('דִּבַּרְתִּי'));
     expect(html).toContain(`<span class="${RADICAL_TEXT[1]}" data-radical="1" title="root letter 1">${he('דִּ')}</span>`);
-    expect(html).toContain('<span dir="rtl" lang="he" class="text-sm text-stone-600">דיברתי</span>');
+    expect(html).toContain('<span dir="rtl" lang="he" class="text-sm text-stone-600 dark:text-stone-300">דיברתי</span>');
     expect(formButtons(html).every(([button]) => button.includes('min-h-11'))).toBe(true);
   });
 
@@ -283,7 +283,7 @@ describe('VerbForms', () => {
     expect(parts('ending').length).toBeGreaterThan(0);
     for (const c of affixes) {
       expect(c).toBe(AFFIX_TEXT);
-      for (const cls of ['rounded-sm', 'bg-stone-300', 'px-0.5', 'text-stone-700']) expect(c.split(' ')).toContain(cls);
+      for (const cls of ['rounded-sm', 'bg-stone-300', 'px-0.5', 'text-stone-700', 'dark:bg-stone-700', 'dark:text-stone-100']) expect(c.split(' ')).toContain(cls);
       expect(c).not.toMatch(/underline|decoration/);
     }
     expect(parts('pattern').length).toBeGreaterThan(0);
@@ -426,7 +426,7 @@ describe('RootPage', () => {
   it('the heading and the breakdown show the root with one component: coloured letters joined by a maqaf', () => {
     const letters = ([1, 2, 3] as const)
       .map((k) => {
-        const sep = k > 1 ? '<span class="text-stone-500">־</span>' : '';
+        const sep = k > 1 ? '<span class="text-stone-500 dark:text-stone-400">־</span>' : '';
         return `<span>${sep}<span class="${RADICAL_TEXT[k]}" data-radical="${k}" title="root letter ${k}">${dvr.radicals[k - 1]}</span></span>`;
       })
       .join('');
@@ -496,11 +496,22 @@ describe('radical colours', () => {
     expect(new Set(ks.map((k) => RADICAL_HEX[k])).size).toBe(4);
     for (const k of ks) for (const bg of BACKGROUNDS) expect(contrast(RADICAL_HEX[k], bg), `${k} on ${bg}`).toBeGreaterThanOrEqual(4.5);
   });
+  it('every dark radical colour passes WCAG AA 4.5:1 on dark backgrounds', () => {
+    const backgrounds = ['#0c0a09', '#1c1917', '#292524', '#172c3b', '#362714', '#44403b'];
+    for (const [position, hex] of Object.entries(RADICAL_DARK_HEX)) {
+      for (const bg of backgrounds) expect(contrast(hex, bg), `${position} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('every root-letter text entry has a dark variant', () => {
+    for (const classes of Object.values(RADICAL_TEXT)) expect(classes.split(' ').some((cls) => cls.startsWith('dark:'))).toBe(true);
+  });
+
   it('every class uses its position\'s hex', () => {
     for (const k of [1, 2, 3, 4] as const) {
-      expect(RADICAL_TEXT[k]).toBe(`text-[${RADICAL_HEX[k]}]`);
-      expect(RADICAL_BORDER[k]).toBe(`border-[${RADICAL_HEX[k]}]`);
-      expect(RADICAL_DECORATION[k]).toBe(`decoration-[${RADICAL_HEX[k]}]`);
+      expect(RADICAL_TEXT[k]).toBe(`text-[${RADICAL_HEX[k]}] dark:text-[${RADICAL_DARK_HEX[k]}]`);
+      expect(RADICAL_BORDER[k]).toBe(`border-[${RADICAL_HEX[k]}] dark:border-[${RADICAL_DARK_HEX[k]}]`);
+      expect(RADICAL_DECORATION[k]).toBe(`decoration-[${RADICAL_HEX[k]}] dark:decoration-[${RADICAL_DARK_HEX[k]}]`);
     }
   });
 });
@@ -538,6 +549,10 @@ describe('neutral text contrast (Tailwind v4 oklch stone values)', () => {
     expect(AFFIX_TEXT).toContain(`bg-stone-${AFFIX_BG_SHADE}`);
     expect(contrast(stone(shade(AFFIX_TEXT)), stone(AFFIX_BG_SHADE))).toBeGreaterThanOrEqual(4.5);
     for (const bg of [WHITE, stone(100)]) expect(contrast(stone(AFFIX_BG_SHADE), bg)).toBeGreaterThanOrEqual(1.3);
+  });
+  it('dark prefix/ending text passes AA and the chip stays distinct on dark form rows', () => {
+    expect(contrast(stone(100), stone(700))).toBeGreaterThanOrEqual(4.5);
+    for (const bg of [stone(950), stone(900), stone(800)]) expect(contrast(stone(700), bg)).toBeGreaterThanOrEqual(1.3);
   });
   it('the everyday spelling (small text) passes AA on white and stone-100', () => {
     for (const bg of [WHITE, stone(100)]) expect(contrast(stone(600), bg)).toBeGreaterThanOrEqual(4.5);

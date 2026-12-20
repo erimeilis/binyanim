@@ -1,6 +1,6 @@
 import { Hono, type Context } from 'hono';
 import { parseRootKey } from '../shared/hebrew';
-import { getRoot, listRoots, search } from './queries';
+import { getRoot, listRoots, rootStats, search } from './queries';
 import { injectRoot } from './shell';
 
 export type Env = { DB: D1Database; ASSETS: Fetcher };
@@ -45,6 +45,8 @@ app.get('/api/roots', async (c) => {
   if (letter === '') return c.json({ error: 'letter required' }, 400);
   return c.json(await listRoots(c.env.DB, letter));
 });
+
+app.get('/api/roots/stats', async (c) => c.json(await rootStats(c.env.DB)));
 
 app.get('/api/search', async (c) => c.json(await search(c.env.DB, c.req.query('q') ?? '')));
 

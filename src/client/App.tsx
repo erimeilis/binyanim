@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import Footer from './components/Footer';
 import Link from './components/Link';
+import ThemeSwitch from './components/ThemeSwitch';
 import Home from './pages/Home';
 import RootPage from './pages/RootPage';
 import RootsBrowser from './pages/RootsBrowser';
@@ -17,11 +18,12 @@ export default function App() {
     if (route.name === 'notFound') document.title = 'Binyanim — page not found';
   }, [route]);
   return (
-    <div className={`mx-auto min-h-screen px-4 text-stone-900 ${route.name === 'root' ? 'max-w-5xl' : 'max-w-2xl'}`}>
-      <header className="py-4">
+    <div className={"mx-auto min-h-screen max-w-6xl px-4 sm:px-6 lg:px-8"}>
+      <header className="flex flex-wrap items-center gap-3 py-4">
         <Link to={{ name: 'home' }} navigate={navigate} className="text-lg font-bold">
           Binyanim
         </Link>
+        <ThemeSwitch />
       </header>
       <main>
         {route.name === 'home' && <Home navigate={navigate} onResults={onResults} />}

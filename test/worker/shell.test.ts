@@ -34,6 +34,16 @@ beforeAll(async () => {
 });
 
 describe('injectRoot', () => {
+  it('keeps the theme bootstrap in the head and injects root data before the app module', () => {
+    const template = readFileSync('index.html', 'utf8');
+    const html = injectRoot(template, dvr, 'https://x/r/דבר');
+    const head = html.slice(0, html.indexOf('</head>'));
+    expect(head).toContain("localStorage.getItem('theme')");
+    expect(head).toContain('property="og:title"');
+    const body = html.slice(html.indexOf('<body'));
+    expect(body).toMatch(/<script>window\.__ROOT__=.*?<\/script>\s*<script type="module"/s);
+  });
+
   it('sets title, preview tags and inlines the data before the first body script', () => {
     const html = injectRoot(shell, dvr, 'https://x/r/דבר');
     expect(html).toContain('<title>ד־ב־ר — one root, seven binyanim · Binyanim</title>');

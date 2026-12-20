@@ -47,7 +47,7 @@ function ChangeLine({ change, notes, radicals }: { change: RadicalChange; notes:
           <span className={`font-medium ${RADICAL_TEXT[k]}`}>
             <MixedText text={changeSentence(change.change, k)} />
           </span>{' '}
-          <a href={`#note-${change.noteIndex}`} className="cursor-pointer rounded px-0.5 hover:bg-stone-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-600">
+          <a href={`#note-${change.noteIndex}`} className="cursor-pointer rounded px-0.5 hover:bg-stone-200 dark:hover:bg-stone-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-600 dark:focus-visible:ring-stone-400">
             {note.text}
           </a>
         </>
@@ -81,10 +81,10 @@ export default function BreakdownView({ form, binyan, slot, notes, radicals }: {
   const suffix = bd?.parts.filter((p) => p.kind === 'suffix').map((p) => p.text).join('') ?? '';
 
   return (
-    <div data-breakdown={slot} className="space-y-3 rounded-lg border border-stone-300 bg-white p-3 text-left">
+    <div data-breakdown={slot} className="space-y-3 rounded-lg border border-stone-300 dark:border-stone-600 bg-white dark:bg-stone-900 p-3 text-left">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <FormText form={form} className="text-3xl" />
-        <span className="text-sm text-stone-600">
+        <span className="text-sm text-stone-600 dark:text-stone-300">
           {info.name} · {SLOT_LABEL[slot]}
         </span>
       </div>
@@ -95,20 +95,20 @@ export default function BreakdownView({ form, binyan, slot, notes, radicals }: {
             <li
               key={i}
               className={`flex min-w-12 flex-col items-center rounded border px-2 py-1 ${
-                isRadical(p.radical) ? `${RADICAL_BORDER[p.radical]} ${p.kind === 'pattern' ? 'border-dashed' : ''}` : 'border-stone-300'
+                isRadical(p.radical) ? `${RADICAL_BORDER[p.radical]} ${p.kind === 'pattern' ? 'border-dashed' : ''}` : 'border-stone-300 dark:border-stone-600'
               }`}
             >
               <span lang="he" className={`text-2xl ${partClass(p)}`} data-radical={p.radical}>
                 {p.text}
               </span>
-              <span dir="ltr" className="max-w-20 text-center text-xs leading-tight text-stone-600">
+              <span dir="ltr" className="max-w-20 text-center text-xs leading-tight text-stone-600 dark:text-stone-300">
                 {partLabel(p)}
               </span>
             </li>
           ))}
         </ol>
       ) : (
-        <p className="text-stone-600">No breakdown for this form yet.</p>
+        <p className="text-stone-600 dark:text-stone-300">No breakdown for this form yet.</p>
       )}
 
       <ul className="space-y-1 text-sm">

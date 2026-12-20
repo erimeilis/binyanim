@@ -95,9 +95,9 @@ export default function VerbForms({ verb, selected, onFormTap, onFormClose, note
           </a>
         </p>
       </header>
-      <p className="text-sm text-stone-600">Tap a form to see how it is built.</p>
+      <p className="text-sm text-stone-600 dark:text-stone-300">Tap a form to see how it is built.</p>
       {active && (
-        <div role="tablist" aria-label="Tense" className="flex overflow-x-auto border-b border-stone-200">
+        <div role="tablist" aria-label="Tense" className="flex overflow-x-auto border-b border-stone-200 dark:border-stone-700">
           {tenses.map((tense, index) => (
             <button
               key={tense.id}
@@ -110,7 +110,7 @@ export default function VerbForms({ verb, selected, onFormTap, onFormClose, note
               onClick={() => choose(tense.id)}
               onKeyDown={(event) => onTabKeyDown(event, index)}
               className={`min-h-11 shrink-0 cursor-pointer whitespace-nowrap border-b-2 px-2 text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 ${
-                tense === active ? 'border-stone-700 font-semibold text-stone-900' : 'border-transparent text-stone-600 hover:bg-stone-100'
+                tense === active ? 'border-stone-700 dark:border-stone-300 font-semibold text-stone-900 dark:text-stone-100' : 'border-transparent text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800'
               }`}
             >
               {tense.title}
@@ -135,9 +135,9 @@ export default function VerbForms({ verb, selected, onFormTap, onFormClose, note
                   const everyday = f.everyday !== '' && f.everyday !== plain(f.form) ? f.everyday : null;
                   return (
                     <Fragment key={f.slot}>
-                      <tr className="border-t border-stone-200">
+                      <tr className="border-t border-stone-200 dark:border-stone-700">
                         <th scope="row" className="w-32 py-1 pr-2 text-left align-middle font-normal">
-                          <span className="flex items-center gap-2 text-xs text-stone-500">
+                          <span className="flex items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
                             <PersonIcon slot={f.slot} />
                             {SLOT_LABEL[f.slot]?.split(' · ').at(-1)}
                           </span>
@@ -147,16 +147,16 @@ export default function VerbForms({ verb, selected, onFormTap, onFormClose, note
                             type="button"
                             aria-expanded={open}
                             onClick={() => onFormTap?.(f.slot)}
-                            className={`flex min-h-11 w-full flex-col items-end rounded px-2 py-1 hover:bg-stone-100 ${open ? 'bg-stone-100 ring-1 ring-stone-400' : ''}`}
+                            className={`flex min-h-11 w-full flex-col items-end rounded px-2 py-1 hover:bg-stone-100 dark:hover:bg-stone-800 ${open ? 'bg-stone-100 dark:bg-stone-800 ring-1 ring-stone-400 dark:ring-stone-500' : ''}`}
                           >
                             <FormText form={f} className="text-2xl" />
                             {everyday && (
-                              <span dir="rtl" lang="he" className="text-sm text-stone-600">
+                              <span dir="rtl" lang="he" className="text-sm text-stone-600 dark:text-stone-300">
                                 {everyday}
                               </span>
                             )}
                             {f.breakdown && f.breakdown.changes.length > 0 && (
-                              <span className="text-xs text-amber-800">root letter changes</span>
+                              <span className="text-xs text-amber-800 dark:text-amber-300">root letter changes</span>
                             )}
                           </button>
                         </td>
