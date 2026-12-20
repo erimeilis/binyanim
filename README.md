@@ -60,14 +60,22 @@ npm run db:migrate:remote
 npm run sync -- --target=remote
 ```
 
-The Worker is deployed by Cloudflare Workers Builds from the Git repository. Settings in the dashboard
-(Workers & Pages → `binyanim` → Settings → Build):
+The site lives at <https://binyanimator.redshoes.pro>. The `routes` entry in `wrangler.jsonc` attaches that
+Custom Domain on deploy; Cloudflare creates its DNS record and certificate.
+
+The Worker is deployed by Cloudflare Workers Builds from the Git repository: every push to `main` builds and
+deploys. Connect the repository once in the dashboard (Workers & Pages → Create application → GitHub →
+`erimeilis/binyanim`), with these settings (later under Workers & Pages → `binyanim` → Settings → Build):
 
 | Setting | Value |
 | --- | --- |
 | Worker name | `binyanim`. It must match `name` in `wrangler.jsonc`. |
+| Production branch | `main` |
 | Build command | `npm run build` |
 | Deploy command | `npx wrangler deploy` |
+| API token | The default build token. It has Workers Scripts Edit and Workers Routes Edit, which the Custom Domain needs. |
+
+Workers Builds does not run D1 migrations or the sync; run those from this machine as above.
 
 `npm run build` runs the Vite build, which writes the Worker's deploy config (`dist/binyanim/wrangler.json`,
 pointed to by `.wrangler/deploy/config.json`). `wrangler deploy` then uploads that build: the Worker and the

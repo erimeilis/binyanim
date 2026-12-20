@@ -3,6 +3,9 @@
   "main": "src/worker/index.ts",
   "compatibility_date": "2026-12-15",
   "account_id": "50cf5c2857279036993226e8074087fe",
+  "routes": [
+    { "pattern": "binyanimator.redshoes.pro", "custom_domain": true }
+  ],
   "assets": {
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
