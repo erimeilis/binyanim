@@ -1,0 +1,65 @@
+import type { FormSlot } from '../../shared/types';
+
+interface SlotPerson {
+  person: 1 | 2 | 3 | null;
+  number: 'sg' | 'pl' | null;
+  gender: 'm' | 'f' | 'none';
+}
+
+export function parseSlotPerson(slot: FormSlot): SlotPerson {
+  const code = slot.split('.')[1] ?? '';
+  const person = Number(code[0]);
+  return {
+    person: person === 1 || person === 2 || person === 3 ? person : null,
+    number: code.endsWith('s') ? 'sg' : code.endsWith('p') ? 'pl' : null,
+    gender: code.includes('m') ? 'm' : code.includes('f') ? 'f' : 'none',
+  };
+}
+
+/**
+ * Tint                       HSL hue   WCAG contrast (white / stone-100 / sky-100 / amber-100)
+ * Indigo-violet #5b5fa8       236.88°    5.76 / 5.28 / 5.02 / 5.17
+ * Terracotta-rose #b06065     356.25°    4.46 / 4.09 / 3.89 / 4.01
+ * Warm grey #746861            22.11°    5.39 / 4.94 / 4.70 / 4.84
+ * First-person halo #e7e0dc    21.82°    1.30 / 1.20 / 1.14 / 1.17
+ * Warm grey against the halo is 4.13:1.
+ * Root hues: #0072b2 201.57°, #b34f00 26.48°, #007c5b 164.03°, #b34481 327.03°.
+ * Torso shape carries gender independently of tint.
+ */
+const TINT = { m: '#5b5fa8', f: '#b06065', none: '#746861' };
+const HALO = '#e7e0dc';
+
+export default function PersonIcon({ slot }: { slot: FormSlot }) {
+  const { person, number, gender } = parseSlotPerson(slot);
+  const body = {
+    m: 'M-4 17a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v6h-8Z',
+    f: 'M-2.5 15h5l2.5 8h-10Z',
+    none: 'M0 15a4.5 4.5 0 0 1 4.5 4.5V21a2 2 0 0 1-2 2h-5a2 2 0 0 1-2-2v-1.5A4.5 4.5 0 0 1 0 15Z',
+  }[gender];
+  const front = person === 2 ? 16 : number === 'pl' ? 10.5 : 14;
+
+  return (
+    <svg aria-hidden="true" viewBox="0 0 28 28" className="size-7 shrink-0" fill={TINT[gender]}>
+      {number === null ? (
+        <rect x="10" y="13" width="8" height="2" rx="1" />
+      ) : (
+        <>
+          {person === 1 && <circle cx="14" cy="14" r="13" fill={HALO} />}
+          {person === 2 && (
+            <path d="M2.5 2h5a2 2 0 0 1 2 2v2.5l2 5L6.5 9h-4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z" />
+          )}
+          {number === 'pl' && (
+            <g transform={`translate(${front + 7} -3)`}>
+              <circle cy="10.5" r="3" />
+              <path d={body} />
+            </g>
+          )}
+          <g transform={`translate(${front} 0)`}>
+            <circle cy="10.5" r="3" />
+            <path d={body} />
+          </g>
+        </>
+      )}
+    </svg>
+  );
+}

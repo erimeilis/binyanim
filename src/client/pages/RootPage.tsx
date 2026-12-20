@@ -97,6 +97,7 @@ export default function RootPage({ route, initial, navigate, onResults }: {
   };
   const tapForm = (slot: FormSlot) =>
     navigate?.({ ...route, form: route.form === slot ? null : slot }, { replace: true, scroll: false });
+  const closeForm = () => navigate?.({ ...route, form: null }, { replace: true, scroll: false });
 
   return (
     <div className="space-y-6">
@@ -106,7 +107,7 @@ export default function RootPage({ route, initial, navigate, onResults }: {
         <Menorah root={root} selected={verb ? { binyan: verb.binyan, slug: verb.slug } : null} onSelect={select} />
         <div ref={formsRef} className="scroll-mt-4">
           {verb ? (
-            <VerbForms verb={verb} selected={form ? form.slot : null} onFormTap={tapForm} notes={root.notes} radicals={root.radicals} />
+            <VerbForms verb={verb} selected={form ? form.slot : null} onFormTap={tapForm} onFormClose={closeForm} notes={root.notes} radicals={root.radicals} />
           ) : route.binyan ? (
             <p className="text-stone-600">That verb is not on this root. Tap a verb on the menorah.</p>
           ) : (

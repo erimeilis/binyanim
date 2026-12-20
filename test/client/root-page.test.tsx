@@ -3,13 +3,15 @@ import { join } from 'node:path';
 import { renderToString } from 'react-dom/server';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { BINYANIM } from '../../content/binyanim';
+import { SLOT_LABEL, SLOTS } from '../../content/endings';
 import { HITPAEL_RULE } from '../../content/rules';
 import { breakDown } from '../../src/breakdown/breakdown';
 import BreakdownView from '../../src/client/components/BreakdownView';
 import Menorah from '../../src/client/components/Menorah';
+import { parseSlotPerson } from '../../src/client/components/PersonIcon';
 import RootNotes from '../../src/client/components/RootNotes';
 import { autoRoute } from '../../src/client/components/SearchBox';
-import VerbForms from '../../src/client/components/VerbForms';
+import VerbForms, { tabFollowing } from '../../src/client/components/VerbForms';
 import { slotPattern } from '../../src/client/patternSlots';
 import { AFFIX_BG_SHADE, AFFIX_TEXT, NEUTRAL_TEXT, RADICAL_BORDER, RADICAL_DECORATION, RADICAL_HEX, RADICAL_TEXT } from '../../src/client/radicalColors';
 import RootPage, { RootNotFound } from '../../src/client/pages/RootPage';
@@ -173,27 +175,109 @@ describe('slotPattern', () => {
   });
 });
 
+describe('VerbForms tense tab', () => {
+  it('starts on the open form\'s tense, or on the first tab with none open', () => {
+    expect(tabFollowing(null, 'past.1s', 1).chosen).toBe('past');
+    expect(tabFollowing(null, null, 1).chosen).toBeNull();
+  });
+
+  it('stays on the tense of a form the user just closed', () => {
+    const open = tabFollowing(null, 'past.1s', 1);
+    expect(tabFollowing(open, null, 1)).toEqual({ chosen: 'past', selected: null, verbId: 1 });
+  });
+
+  it('follows a newly opened form to its tense', () => {
+    const browsing = { chosen: 'future' as const, selected: null, verbId: 1 };
+    expect(tabFollowing(browsing, 'imperative.2ms', 1).chosen).toBe('imperative');
+  });
+
+  it('starts another verb fresh', () => {
+    const open = tabFollowing(null, 'past.1s', 1);
+    expect(tabFollowing(open, null, 2).chosen).toBeNull();
+  });
+
+  it('returns the same state when nothing changed, so rendering does not loop', () => {
+    const s = tabFollowing(null, 'past.1s', 1);
+    expect(tabFollowing(s, 'past.1s', 1)).toBe(s);
+  });
+});
+
 describe('VerbForms', () => {
-  it('one table per tense, in slot order, with labels, everyday spelling and form buttons', () => {
+  const tabs = (html: string) => [...html.matchAll(/<button ([^>]*role="tab"[^>]*)>([^<]*)<\/button>/g)];
+  const formButtons = (html: string) => [...html.matchAll(/<button [^>]*aria-expanded="(?:true|false)"[^>]*>/g)];
+  const expectActiveTab = (html: string, title: string, formCount: number) => {
+    const allTabs = tabs(html);
+    expect(allTabs.filter(([, attrs]) => attrs.includes('aria-selected="true"')).map((tab) => tab[2])).toEqual([title]);
+    const panels = [...html.matchAll(/<div ([^>]*role="tabpanel"[^>]*)>/g)].map((panel) => panel[1]);
+    expect(panels).toHaveLength(allTabs.length);
+    for (const [, attrs, label] of allTabs) {
+      const tabId = attrs.match(/\bid="([^"]+)"/)![1];
+      const panelId = attrs.match(/aria-controls="([^"]+)"/)![1];
+      const panel = panels.find((p) => p.includes(`id="${panelId}"`));
+      expect(panel).toContain(`aria-labelledby="${tabId}"`);
+      expect(attrs).toContain(`tabindex="${label === title ? 0 : -1}"`);
+      expect(panel?.includes('hidden=""')).toBe(label !== title);
+    }
+    expect(html.match(/<table[ >]/g)).toHaveLength(1);
+    expect(formButtons(html)).toHaveLength(formCount);
+  };
+
+  it('lists tenses in order and renders only Present by default', () => {
     const piel = dvr.verbs.find((v) => v.binyan === 'piel')!;
     const html = renderToString(<VerbForms verb={piel} selected={null} notes={[]} />);
-    const captions = [...html.matchAll(/<caption[^>]*>([^<]*)</g)].map((m) => m[1]);
-    expect(captions).toEqual(['Present', 'Past', 'Future', 'Imperative', 'Infinitive']);
-    expect(html).toContain('past · I');
-    expect(html.replace(/<[^>]+>/g, '')).toContain(he('דִּבַּרְתִּי'));
-    expect(html).toContain(`<span class="${RADICAL_TEXT[1]}" data-radical="1" title="root letter 1">${he('דִּ')}</span>`);
-    expect(html).toContain('<span dir="rtl" lang="he" class="text-sm text-stone-600">דיברתי</span>');
-    expect(html.match(/<button/g)!.length).toBe(piel.forms.length);
+    expect(tabs(html).map((tab) => tab[2])).toEqual(['Present', 'Past', 'Future', 'Imperative', 'Infinitive']);
+    expect(html).toContain('role="tablist" aria-label="Tense"');
+    expectActiveTab(html, 'Present', piel.forms.filter((f) => f.slot.startsWith('present.')).length);
+    expect(html).toContain('m. sg.');
+    expect(html).toContain('f. pl.');
+    expect(html).toMatch(/<svg [^>]*aria-hidden="true"/);
     expect(html).toContain('dir="rtl" lang="he"');
     expect(html).toContain('href="https://www.pealim.com/dict/2-ledaber/"');
     expect(html).toContain('Source: Pealim');
     expect(html).toMatch(/target="_blank" rel="noopener"|rel="noopener"[^>]*target="_blank"/);
     expect(html).not.toContain('data-breakdown');
   });
+
+  it('renders the selected tense with slot order, labels, everyday spelling and form colours', () => {
+    const piel = dvr.verbs.find((v) => v.binyan === 'piel')!;
+    const html = renderToString(<VerbForms verb={piel} selected="past.1s" notes={[]} />);
+    expectActiveTab(html, 'Past', piel.forms.filter((f) => f.slot.startsWith('past.')).length);
+    const rows = [...html.matchAll(/<th [^>]*>[\s\S]*?<\/svg>([^<]+)<\/span><\/th>/g)].map((row) => row[1]);
+    const expectedSlots = SLOTS.filter((slot) => slot.startsWith('past.') && piel.forms.some((f) => f.slot === slot));
+    expect(rows).toEqual(expectedSlots.map((slot) => SLOT_LABEL[slot].split(' · ')[1]));
+    expect(rows).toContain('I');
+    expect(html.replace(/<[^>]+>/g, '')).toContain(he('דִּבַּרְתִּי'));
+    expect(html).toContain(`<span class="${RADICAL_TEXT[1]}" data-radical="1" title="root letter 1">${he('דִּ')}</span>`);
+    expect(html).toContain('<span dir="rtl" lang="he" class="text-sm text-stone-600">דיברתי</span>');
+    expect(formButtons(html).every(([button]) => button.includes('min-h-11'))).toBe(true);
+  });
+
+  it('opens the Infinitive tab for the infinitive slot', () => {
+    const piel = dvr.verbs.find((v) => v.binyan === 'piel')!;
+    const html = renderToString(<VerbForms verb={piel} selected="infinitive" notes={[]} />);
+    expectActiveTab(html, 'Infinitive', 1);
+    expect(html).toContain('data-breakdown="infinitive"');
+  });
+
+  it('defaults to the first available tense when Present is missing', () => {
+    const piel = dvr.verbs.find((v) => v.binyan === 'piel')!;
+    const forms = piel.forms.filter((f) => f.slot.startsWith('future.') || f.slot === 'infinitive');
+    const html = renderToString(<VerbForms verb={{ ...piel, forms }} selected={null} notes={[]} />);
+    expect(tabs(html).map((tab) => tab[2])).toEqual(['Future', 'Infinitive']);
+    expectActiveTab(html, 'Future', forms.length - 1);
+  });
+
   it('highlights prefixes and endings inside every form, apart from the pattern letters', () => {
     const piel = dvr.verbs.find((v) => v.binyan === 'piel')!;
     const html = renderToString(<VerbForms verb={piel} selected="future.1s" notes={[]} />);
-    const parts = (title: string) => [...html.matchAll(new RegExp(`<span class="([^"]*)"(?: data-radical="\\d")? title="${title}">`, 'g'))].map((m) => m[1]);
+    expectActiveTab(html, 'Future', piel.forms.filter((f) => f.slot.startsWith('future.')).length);
+    const otherSlots = ['present.ms', 'past.1s', 'imperative.2ms', 'infinitive'] as const;
+    const otherTables = otherSlots.map((selected) =>
+      renderToString(<VerbForms verb={piel} selected={selected} notes={[]} />)
+        .replace(/<tr><td [^>]*>[\s\S]*?<\/td><\/tr>/g, ''),
+    );
+    const allTenses = [html, ...otherTables].join('');
+    const parts = (title: string) => [...allTenses.matchAll(new RegExp(`<span class="([^"]*)"(?: data-radical="\\d")? title="${title}">`, 'g'))].map((m) => m[1]);
     const affixes = [...parts('prefix'), ...parts('ending')];
     expect(parts('prefix').length).toBeGreaterThan(0);
     expect(parts('ending').length).toBeGreaterThan(0);
@@ -214,8 +298,7 @@ describe('VerbForms', () => {
   it('a passive verb shows only the tenses it has', () => {
     const pual = dvr.verbs.find((v) => v.binyan === 'pual')!;
     const html = renderToString(<VerbForms verb={pual} selected={null} notes={[]} />);
-    expect(html).not.toContain('Imperative');
-    expect(html).not.toContain('Infinitive');
+    expect(tabs(html).map((tab) => tab[2])).toEqual(['Present', 'Past', 'Future']);
     expect(html).toContain(esc(PASSIVE_TRANSLATIONS['2-ledaber']));
   });
   it('a passive verb without a translation falls back to "passive of" its active verb', () => {
@@ -229,7 +312,27 @@ describe('VerbForms', () => {
     expect(html).toMatch(/aria-expanded="true"[\s\S]*data-breakdown="past.1s"/);
     expect(html.match(/aria-expanded="true"/g)).toHaveLength(1);
     const after = html.slice(html.indexOf('data-breakdown'));
-    expect(after).toContain('past · we');
+    expect(after).toContain('</svg>we</span>');
+  });
+});
+
+describe('parseSlotPerson', () => {
+  const codes = {
+    ms: [null, 'sg', 'm'], fs: [null, 'sg', 'f'],
+    mp: [null, 'pl', 'm'], fp: [null, 'pl', 'f'],
+    '1s': [1, 'sg', 'none'], '1p': [1, 'pl', 'none'],
+    '2ms': [2, 'sg', 'm'], '2fs': [2, 'sg', 'f'],
+    '2mp': [2, 'pl', 'm'], '2fp': [2, 'pl', 'f'],
+    '3ms': [3, 'sg', 'm'], '3fs': [3, 'sg', 'f'],
+    '3mp': [3, 'pl', 'm'], '3fp': [3, 'pl', 'f'],
+    '3p': [3, 'pl', 'none'],
+    infinitive: [null, null, 'none'],
+  } as const;
+
+  it.each(SLOTS)('parses %s', (slot) => {
+    const code = slot.split('.').at(-1) as keyof typeof codes;
+    const [person, number, gender] = codes[code];
+    expect(parseSlotPerson(slot)).toEqual({ person, number, gender });
   });
 });
 
@@ -340,7 +443,8 @@ describe('RootPage', () => {
   });
   it('without a verb, asks to pick one and shows no forms', () => {
     const html = renderToString(<RootPage route={route(null, null)} initial={dvr} />);
-    expect(html).not.toContain('<caption');
+    expect(html).not.toContain('role="tablist"');
+    expect(html).not.toContain('<table');
     expect(html).toContain('Tap a verb');
   });
   it('a verb the root does not have', () => {
