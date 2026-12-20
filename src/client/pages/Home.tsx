@@ -1,14 +1,15 @@
 import EndingsTable from '../components/EndingsTable';
-import Link from '../components/Link';
 import Menorah from '../components/Menorah';
 import SearchBox from '../components/SearchBox';
 import { useEffect } from 'react';
 import type { Route } from '../router';
 import type { SearchHit } from '../../shared/types';
 
-export default function Home({ navigate, onResults }: {
+export default function Home({ navigate, onResults, onDone }: {
   navigate?: (r: Route) => void;
   onResults?: (q: string, hits: SearchHit[]) => void;
+  /** For the search box: see SearchBox onDone. */
+  onDone?: (hadFocus: boolean, leftPage: boolean) => void;
 }) {
   useEffect(() => {
     document.title = 'Binyanim — home';
@@ -18,7 +19,7 @@ export default function Home({ navigate, onResults }: {
       <section className="space-y-3">
         <h1 className="text-2xl font-bold">How Hebrew verb forms are built</h1>
         <p className="max-w-prose">Seven binyanim, arranged as a menorah. Search any verb form to see how it is put together.</p>
-        <SearchBox navigate={navigate} onResults={onResults} />
+        <SearchBox navigate={navigate} onResults={onResults} onDone={onDone} />
       </section>
       <div className="grid items-start gap-8 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <section className="space-y-2">
@@ -33,11 +34,6 @@ export default function Home({ navigate, onResults }: {
           <EndingsTable />
         </section>
       </div>
-      <p>
-        <Link to={{ name: 'roots', letter: null }} navigate={navigate} className="underline">
-          Browse roots
-        </Link>
-      </p>
     </div>
   );
 }

@@ -9,6 +9,7 @@ import app from '../../src/worker/index';
 import { injectRoot } from '../../src/worker/shell';
 import { d1 } from '../helpers/d1';
 import { PASSIVE_TRANSLATIONS } from '../../content/passive-translations';
+import { THEME_COLOR } from '../../src/client/theme';
 
 const shell =
   '<html><head><title>Binyanim</title></head><body><div id="root"></div><script type="module" src="/a.js"></script></body></html>';
@@ -34,11 +35,17 @@ beforeAll(async () => {
 });
 
 describe('injectRoot', () => {
-  it('keeps the theme bootstrap in the head and injects root data before the app module', () => {
+  it('keeps the theme bootstrap and icons in the head and injects root data before the app module', () => {
     const template = readFileSync('index.html', 'utf8');
     const html = injectRoot(template, dvr, 'https://x/r/דבר');
     const head = html.slice(0, html.indexOf('</head>'));
     expect(head).toContain("localStorage.getItem('theme')");
+    expect(head).toMatch(/<link rel="icon"[^>]*href="\/favicon\.svg"/);
+    expect(head).toMatch(/<link rel="icon"[^>]*sizes="32x32"[^>]*href="\/favicon-32\.png"/);
+    expect(head).toMatch(/<link rel="apple-touch-icon"[^>]*sizes="180x180"[^>]*href="\/apple-touch-icon\.png"/);
+    // One theme-color tag, set before paint from the resolved theme (not from the OS alone).
+    expect(head.match(/<meta name="theme-color"/g)).toHaveLength(1);
+    expect(head).toContain(`setAttribute('content', dark ? '${THEME_COLOR.dark}' : '${THEME_COLOR.light}')`);
     expect(head).toContain('property="og:title"');
     const body = html.slice(html.indexOf('<body'));
     expect(body).toMatch(/<script>window\.__ROOT__=.*?<\/script>\s*<script type="module"/s);

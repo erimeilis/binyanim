@@ -3,10 +3,11 @@ import { fetchRoot } from '../api';
 import Menorah, { type SelectedVerb } from '../components/Menorah';
 import RootLetters from '../components/RootLetters';
 import RootNotes from '../components/RootNotes';
-import SearchBox from '../components/SearchBox';
+import Link from '../components/Link';
+import { REVEAL_EVENT, revealHref } from '../reveal';
 import VerbForms from '../components/VerbForms';
-import type { Navigate, Route } from '../router';
-import type { FormSlot, RootView, SearchHit } from '../../shared/types';
+import { hrefFor, type Navigate, type Route } from '../router';
+import type { FormSlot, RootView } from '../../shared/types';
 
 type RootRoute = Extract<Route, { name: 'root' }>;
 
@@ -15,12 +16,18 @@ type Loaded = { key: string; root: RootView | null | 'error' | undefined };
 
 const sameKey = (a: string, b: string) => a.normalize('NFC') === b.normalize('NFC');
 
-export function RootNotFound({ navigate, onResults }: { navigate?: Navigate; onResults?: (q: string, hits: SearchHit[]) => void }) {
+/** A root the site does not have: the header search is the way on, so no second search box here. */
+export function RootNotFound({ navigate }: { navigate?: Navigate }) {
   return (
     <div className="space-y-3">
       <h1 className="text-2xl font-bold">Root not found</h1>
-      <p>There is no root like that here. Search a verb form, a root or a meaning:</p>
-      <SearchBox navigate={navigate} onResults={onResults} />
+      <p>
+        There is no root like that here. Search a verb form, a root or a meaning with the search at the top of the page, or{' '}
+        <Link to={{ name: 'roots', letter: null }} navigate={navigate} className="underline">
+          browse the roots
+        </Link>
+        .
+      </p>
     </div>
   );
 }
@@ -40,12 +47,11 @@ function RootHeading({ root }: { root: RootView }) {
 }
 
 /** The menorah for one root: notes, arms with the root's verbs, and the opened verb's forms (below on a phone, beside from md up). */
-export default function RootPage({ route, initial, navigate, onResults }: {
+export default function RootPage({ route, initial, navigate }: {
   route: RootRoute;
   /** The root's data when it is already at hand (inlined by the Worker); otherwise it is fetched. */
   initial?: RootView;
   navigate?: Navigate;
-  onResults?: (q: string, hits: SearchHit[]) => void;
 }) {
   const [loaded, setLoaded] = useState<Loaded>(() => ({
     key: route.key,
@@ -81,8 +87,47 @@ export default function RootPage({ route, initial, navigate, onResults }: {
     if (window.matchMedia('(max-width: 767px)').matches) formsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [route.binyan, route.slug]);
 
+  // A same-root search asks to see its match: the opened form, or the verb panel when no form matched, scrolls into
+  // view if it is off screen (the sticky header is accounted for by scroll-padding). Taps never send this.
+  // The request waits while the root is still loading: it runs once the forms panel has rendered.
+  const [revealAsked, setRevealAsked] = useState(0);
+  // The exact address a reveal was asked for: any other selection by the time it would run (Back, a tap, another
+  // search) drops the request.
+  const revealPending = useRef<string | null>(null);
+  useEffect(() => {
+    const ask = (event: Event) => {
+      revealPending.current = revealHref(event);
+      setRevealAsked((n) => n + 1);
+    };
+    window.addEventListener(REVEAL_EVENT, ask);
+    return () => window.removeEventListener(REVEAL_EVENT, ask);
+  }, []);
+  useEffect(() => {
+    if (revealPending.current === null) return;
+    if (revealPending.current !== hrefFor(route)) {
+      revealPending.current = null;
+      return;
+    }
+    const panel = formsRef.current;
+    if (!panel) return; // not rendered yet (data loading): stay pending
+    const asked = revealPending.current;
+    revealPending.current = null;
+    requestAnimationFrame(() => {
+      // The selection may have changed before this frame (a tap, Back): then the request is stale.
+      if (window.location.pathname + window.location.search !== asked) return;
+      const target = panel.querySelector<HTMLElement>('[aria-expanded="true"]') ?? panel;
+      const r = target.getBoundingClientRect();
+      const headerBottom = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+      // A form must be wholly visible; for the panel fallback seeing its top is enough.
+      const hidden = target === panel ? r.top < headerBottom || r.top > window.innerHeight - 40 : r.top < headerBottom || r.bottom > window.innerHeight;
+      if (hidden) {
+        target.scrollIntoView({ behavior: 'smooth', block: target === panel ? 'start' : 'center' });
+      }
+    });
+  });
+
   if (current === undefined) return <p role="status">Loading…</p>;
-  if (current === null) return <RootNotFound navigate={navigate} onResults={onResults} />;
+  if (current === null) return <RootNotFound navigate={navigate} />;
   if (current === 'error') return <p role="alert" className="text-red-700 dark:text-red-300">Could not load this root — try again.</p>;
 
   const root = current;

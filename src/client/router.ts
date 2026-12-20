@@ -76,6 +76,17 @@ export function popScrollsToTop(previous: string, pathname: string, search: stri
   return previous !== pathname + search;
 }
 
+/**
+ * Which page a route shows, ignoring in-page state: one root is one page whatever verb or form is open on it.
+ * The header search is keyed by it, so it keeps its draft within a page and drops a stale search on leaving it.
+ */
+export function pageKey(route: Route): string {
+  if (route.name === 'root') return `/r/${route.key}`;
+  // hrefFor sends a not-found page to '/', which is home: it needs a key of its own.
+  if (route.name === 'notFound') return '#not-found';
+  return hrefFor(route);
+}
+
 export function hrefFor(route: Route): string {
   switch (route.name) {
     case 'home':

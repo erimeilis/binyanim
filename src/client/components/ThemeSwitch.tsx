@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { nextTheme, resolveTheme, THEME_MEDIA, themePreference } from '../theme';
+import { applyTheme, nextTheme, resolveTheme, THEME_MEDIA, themePreference } from '../theme';
 
 const LABELS = { system: 'System', light: 'Light', dark: 'Dark' };
 const ICON_PATHS = {
@@ -19,7 +19,7 @@ export default function ThemeSwitch() {
 
   useEffect(() => {
     const media = window.matchMedia(THEME_MEDIA);
-    const apply = () => document.documentElement.classList.toggle('dark', resolveTheme(theme, media.matches) === 'dark');
+    const apply = () => applyTheme(document, resolveTheme(theme, media.matches));
     apply();
     if (theme !== 'system') return;
     media.addEventListener('change', apply);
@@ -36,17 +36,19 @@ export default function ThemeSwitch() {
     }
   }
 
+  const label = `Theme: ${LABELS[theme]}. Switch to ${LABELS[nextTheme(theme)]}`;
+
   return (
     <button
       type="button"
       onClick={cycle}
-      aria-label={`Theme: ${LABELS[theme]}. Switch to ${LABELS[nextTheme(theme)]}`}
-      className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-stone-300 px-2 text-xs font-medium text-stone-700 hover:bg-stone-100 dark:border-stone-600 dark:text-stone-200 dark:hover:bg-stone-800"
+      aria-label={label}
+      title={label}
+      className="inline-grid size-11 shrink-0 cursor-pointer place-items-center rounded-md text-stone-700 hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-sky-700 dark:text-stone-200 dark:hover:bg-stone-800 dark:focus-visible:outline-sky-300"
     >
-      <svg aria-hidden="true" viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <svg aria-hidden="true" viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
         <path d={ICON_PATHS[theme]} />
       </svg>
-      {LABELS[theme]}
     </button>
   );
 }

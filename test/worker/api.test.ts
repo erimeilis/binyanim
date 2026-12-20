@@ -200,6 +200,9 @@ describe('GET /api/roots', () => {
     expect(stats.roots).toBe(all.length);
     expect(stats.productive).toBe(all.filter((r) => r.binyanCount >= 4).length);
     expect(stats.productive).toBeGreaterThan(0);
+    const dalet = all.filter((r) => r.key.startsWith('ד'));
+    expect(stats.byLetter['ד']).toEqual({ roots: dalet.length, productive: dalet.filter((r) => r.binyanCount >= 4).length });
+    expect(Object.values(stats.byLetter).reduce((n, c) => n + c.roots, 0)).toBe(stats.roots);
   });
   it('requires a letter', async () => {
     const res = await raw('/api/roots');

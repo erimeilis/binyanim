@@ -20,6 +20,7 @@ import type { FormView, RootView, SearchHit } from '../../src/shared/types';
 import { fixtureRoot } from '../helpers/rootFixture';
 import { PASSIVE_TRANSLATIONS } from '../../content/passive-translations';
 import { verbMeaning } from '../../src/shared/verbMeaning';
+import { listMeaning } from '../../src/shared/listMeaning';
 
 /** Text as React escapes it in markup. */
 const esc = (s: string): string =>
@@ -51,7 +52,8 @@ describe('RootPage (brief)', () => {
     const html = renderToString(<RootPage route={route('piel', '2-ledaber')} initial={dvr} />);
     expect(html).toContain(he('לְדַבֵּר'));
     expect(html).toContain('to speak');
-    expect(html).toContain(esc(PASSIVE_TRANSLATIONS['2-ledaber']));
+    // The menorah lists the Pu'al meaning without the list-noise "to".
+    expect(html).toContain(esc(listMeaning(PASSIVE_TRANSLATIONS['2-ledaber'])));
     expect(html).not.toContain('passive of');
     expect(html).toContain('data-arm="paal"');
     expect(html).toMatch(/data-arm="paal"[^>]*data-empty="true"/);
@@ -451,10 +453,12 @@ describe('RootPage', () => {
     const html = renderToString(<RootPage route={route('paal', 'nope')} initial={dvr} />);
     expect(html).toContain('not on this root');
   });
-  it('not-found state has a search box', () => {
+  it('not-found state points to the header search and the roots list, with no second search box', () => {
     const html = renderToString(<RootNotFound />);
     expect(html).toContain('Root not found');
-    expect(html).toContain('dir="auto"');
+    expect(html).toContain('search at the top of the page');
+    expect(html).toContain('href="/roots"');
+    expect(html).not.toContain('type="search"');
   });
 });
 

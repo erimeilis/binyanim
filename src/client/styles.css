@@ -13,6 +13,11 @@
     @apply bg-stone-950 text-stone-100;
   }
 
+  /* Scroll targets (the forms panel, #note-* links) stop below the sticky header: one fixed-height row (h-15) at every width. */
+  html {
+    scroll-padding-top: 4.5rem;
+  }
+
   :focus-visible {
     outline: 2px solid var(--color-stone-600);
     outline-offset: 2px;

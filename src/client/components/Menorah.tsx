@@ -6,6 +6,7 @@ import { RADICAL_TEXT } from '../radicalColors';
 import { verbMeaning } from '../../shared/verbMeaning';
 import Link from './Link';
 import { menorahLayout, type ArmLayout } from './menorahLayout';
+import { listMeaning } from '../../shared/listMeaning';
 
 /*
  * The menorah lies on its side: a base bar at the left, Hitpa'el as the straight middle bar,
@@ -143,7 +144,7 @@ export default function Menorah({ root, selected, onSelect }: {
                             <span className="text-xl" dir="rtl" lang="he">
                               {v.lemma}
                             </span>
-                            <span className="line-clamp-1 text-sm">{verbMeaning(v)}</span>
+                            <span className="line-clamp-1 text-sm">{listMeaning(verbMeaning(v))}</span>
                           </Link>
                         </li>
                       );

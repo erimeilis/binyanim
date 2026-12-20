@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalRootHref, hrefFor, parseRoute, popScrollsToTop } from '../../src/client/router';
+import { canonicalRootHref, hrefFor, pageKey, parseRoute, popScrollsToTop } from '../../src/client/router';
 
 describe('root keys written another way', () => {
   const dvr = encodeURIComponent('דבר');
@@ -123,5 +123,22 @@ describe('root form param', () => {
   });
   it('drops the form from a bare root href', () => {
     expect(hrefFor({ name: 'root', key: 'דבר', binyan: null, slug: null, form: 'past.1s' })).toBe('/r/' + encodeURIComponent('דבר'));
+  });
+});
+
+describe('pageKey', () => {
+  it('is the same for one root whatever verb or form is open, and differs between pages', () => {
+    const root = { name: 'root' as const, key: 'דבר', binyan: null, slug: null, form: null };
+    const open = { ...root, binyan: 'piel' as const, slug: '2-ledaber', form: 'past.1s' as const };
+    expect(pageKey(open)).toBe(pageKey(root));
+    expect(pageKey({ ...root, key: 'כתב' })).not.toBe(pageKey(root));
+    expect(pageKey({ name: 'roots', letter: null })).not.toBe(pageKey({ name: 'roots', letter: 'א' }));
+    expect(pageKey({ name: 'search', q: 'a' })).not.toBe(pageKey({ name: 'search', q: 'b' }));
+  });
+});
+
+describe('pageKey for a not-found page', () => {
+  it('differs from home, so leaving it for home resets page state', () => {
+    expect(pageKey({ name: 'notFound' })).not.toBe(pageKey({ name: 'home' }));
   });
 });

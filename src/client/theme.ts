@@ -13,6 +13,15 @@ export function resolveTheme(stored: string | null, systemDark: boolean): Resolv
   return preference === 'system' ? (systemDark ? 'dark' : 'light') : preference;
 }
 
+/** The browser chrome colour of each theme: the page canvas (keep in sync with index.html's pre-paint script). */
+export const THEME_COLOR: Readonly<Record<ResolvedTheme, string>> = { light: '#ffffff', dark: '#0c0a09' };
+
+/** Show a resolved theme: the `dark` class on <html> and the matching browser chrome colour. */
+export function applyTheme(doc: Document, resolved: ResolvedTheme): void {
+  doc.documentElement.classList.toggle('dark', resolved === 'dark');
+  doc.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLOR[resolved]);
+}
+
 export function nextTheme(theme: Theme): Theme {
   switch (theme) {
     case 'system': return 'light';

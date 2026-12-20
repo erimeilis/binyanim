@@ -100,11 +100,21 @@ export async function listRoots(db: D1Database, letter: string): Promise<RootLis
 }
 
 export async function rootStats(db: D1Database): Promise<RootStats> {
-  const row = await db
-    .prepare(`SELECT COUNT(*) AS roots, COALESCE(SUM(binyan_count >= ?), 0) AS productive FROM roots WHERE ${ACTIVE_VERSION_SQL}`)
-    .bind(PRODUCTIVE_MIN)
-    .first<{ roots: number; productive: number }>();
-  return { roots: row?.roots ?? 0, productive: row?.productive ?? 0 };
+  const rows = (
+    await db
+      .prepare(
+        `SELECT first_letter AS letter, COUNT(*) AS roots, SUM(binyan_count >= ?) AS productive
+         FROM roots WHERE ${ACTIVE_VERSION_SQL} GROUP BY first_letter`,
+      )
+      .bind(PRODUCTIVE_MIN)
+      .all<{ letter: string; roots: number; productive: number }>()
+  ).results;
+  const byLetter = Object.fromEntries(rows.map((r) => [r.letter, { roots: r.roots, productive: r.productive }]));
+  return {
+    roots: rows.reduce((n, r) => n + r.roots, 0),
+    productive: rows.reduce((n, r) => n + r.productive, 0),
+    byLetter,
+  };
 }
 
 const escapeLike = (s: string): string => s.replace(/[\\%_]/g, (c) => '\\' + c);
