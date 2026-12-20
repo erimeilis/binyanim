@@ -1,0 +1,41 @@
+/**
+ * English meanings that replace Pealim's for active verbs whose Pealim meaning leaned on a grammar label,
+ * "(transitive)" or "(intransitive)". The site shows no such labels, so each meaning here says the
+ * difference in words: what gets acted on, or that the subject itself changes. Keyed by Pealim slug.
+ * The sync reads them (scripts/sync/build-rows.ts); any other label is still stripped there.
+ */
+export const ACTIVE_TRANSLATIONS: Readonly<Record<string, string>> = {
+  "48-lachazor": "to return, to come back, to go back; to repeat (על)",
+  "243-lehavir": "to burn (something), to set on fire",
+  "300-lehagdil": "to increase, to enlarge, to expand (something)",
+  "329-legalgel": "to roll (something), to revolve (something)",
+  "336-legaleach": "to shave (someone, something)",
+  "338-liglol": "to roll up, to wrap (something)",
+  "340-lehitgolel": "to roll, to roll about, to tumble",
+  "581-lehachazir": "to return (something), to give back, to bring back",
+  "741-lehatis": "to fly (an aircraft, someone), to pilot",
+  "783-leyabesh": "to dry (something), to dry up (something), to drain",
+  "784-lehityabesh": "to dry, to dry up, to become dry",
+  "836-lehityatzev": "to stabilise, to become stable; to be summoned before (בפני)",
+  "898-lechavetz": "to shrink (something), to contract (something), to make smaller",
+  "1149-lenadned": "to rock (something), to sway (something); to bother (ל־) (slang)",
+  "1150-lehitnadned": "to wobble, to sway, to rock back and forth",
+  "1172-lehitnoea": "to sway, to rock, to move about",
+  "1191-lehanchit": "to land (a plane); to impose (a task, responsibility) (coll.)",
+  "1193-lehatot": "to incline, to tilt; to conjugate, to decline (a word) (gramm.)",
+  "1228-lenapeach": "to inflate, to blow up (a balloon, a tire)",
+  "1235-lehitnapetz": "to shatter, to break into pieces, to disintegrate",
+  "1249-lehitnatzer": "to convert to Christianity, to become a Christian",
+  "1296-lesovev": "to turn (something), to spin (something)",
+  "1440-lehitabot": "to thicken, to condense, to become thick",
+  "1512-lehaamik": "to deepen, to make deeper, to become deeper; to delve into",
+  "1619-lifchot": "to lessen, to decrease, to become less",
+  "1636-lehitpaleg": "to split up, to divide, to break apart",
+  "1733-lifshot": "to remove (clothing); to skin (an animal); to reach out (hand); to raid, to attack; to spread out, to extend",
+  "1744-lehafshir": "to thaw, to melt; to defrost (something)",
+  "1811-litzmoach": "to grow, to sprout, to spring up",
+  "1865-lehitkadem": "to advance, to progress, to move forward, to make progress",
+  "1964-lehakshiach": "to harden, to toughen (something); to become hard, to stiffen",
+  "2287-lishpol": "to ebb, to subside, to become lower, to weaken",
+  "2304-lishkoa": "to sink, to go down, to subside",
+};

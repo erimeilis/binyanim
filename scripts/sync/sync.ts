@@ -150,6 +150,8 @@ export async function runSync(deps: SyncDeps, opts: SyncOptions): Promise<{ repo
   }
   lines.push(...noteLines(usable, pages, result.noteCoverage));
   for (const s of [...skipped, ...result.skipped]) lines.push(`skipped ${s.slug}: ${s.reason}`);
+  for (const slug of result.untranslated) lines.push(`no passive translation ${slug}: add it to content/passive-translations.ts`);
+  lines.push(`passive verbs without a translation: ${result.untranslated.length}`);
   lines.push(`pages fetched ${fetched}, cached ${cached}`);
 
   if (opts.dryRun) {

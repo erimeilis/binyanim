@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
-import { buildRows, type PealimEntry } from '../../scripts/sync/build-rows';
+import { buildRows, withoutGrammarLabels, type PealimEntry } from '../../scripts/sync/build-rows';
+import { ACTIVE_TRANSLATIONS } from '../../content/active-translations';
+import { PASSIVE_TRANSLATIONS } from '../../content/passive-translations';
 import { breakDown } from '../../src/breakdown/breakdown';
 import { parsePealimPage, withRadicals } from '../../scripts/sync/pealim-page';
 import { rootKey, rootRadicals } from '../../src/shared/hebrew';
@@ -16,7 +18,80 @@ describe('buildRows', () => {
 
   it('builds the passive verb of a Pi\'el', () => {
     expect(r.verbs.find((v) => v.ref === '2-ledaber:passive')).toMatchObject({
-      binyan: 'pual', lemma: nfc('דֻּבַּר'), translation: null, activeRef: '2-ledaber:active',
+      binyan: 'pual', lemma: nfc('דֻּבַּר'), translation: PASSIVE_TRANSLATIONS['2-ledaber'], activeRef: '2-ledaber:active',
+    });
+  });
+
+  describe('passive translation', () => {
+    it('comes from the passive translations, without grammar labels; search words stay active-only', () => {
+      const res = buildRows(entries, pages, { translations: { '2-ledaber': 'to be spoken (intransitive), to be discussed' }, unused: new Set() });
+      expect(res.verbs.find((v) => v.ref === '2-ledaber:passive')).toMatchObject({
+        translation: 'to be spoken, to be discussed', translationWords: null,
+      });
+    });
+
+    it('says a form Hebrew barely uses is rarely used, and gives the active verb and its meaning', () => {
+      const res = buildRows(entries, pages, { translations: {}, unused: new Set(['2-ledaber']) });
+      expect(res.verbs.find((v) => v.ref === '2-ledaber:passive')).toMatchObject({
+        translation: `rarely used; the passive of ${nfc('לְדַבֵּר')} — ${entries.find((e) => e.slug === '2-ledaber')!.translation}`,
+        translationWords: null,
+      });
+      expect(res.untranslated).not.toContain('2-ledaber');
+    });
+
+    it('is null and listed as untranslated when the passive translations lack the slug', () => {
+      const res = buildRows(entries, pages, { translations: {}, unused: new Set() });
+      expect(res.verbs.find((v) => v.ref === '2-ledaber:passive')!.translation).toBeNull();
+      const passives = res.verbs.filter((v) => v.voice === 'passive').map((v) => v.slug);
+      expect(res.untranslated).toEqual(passives);
+      expect(passives).toContain('2-ledaber');
+    });
+
+    it('covers every passive verb of the fixtures', () => {
+      expect(r.untranslated).toEqual([]);
+    });
+  });
+
+  describe('withoutGrammarLabels', () => {
+    it.each([
+      ['to advance, to progress (intransitive)', 'to advance, to progress'],
+      ['to burn (transitive), to set on fire', 'to burn, to set on fire'],
+      ['to deepen (transitive and intransitive), to delve into', 'to deepen, to delve into'],
+      ['to thaw, to melt (both transitive and intransitive)', 'to thaw, to melt'],
+      ['to land (a plane, transitive); to impose (a task, responsibility) (coll.)', 'to land (a plane); to impose (a task, responsibility) (coll.)'],
+      ['to incline, to tilt; to conjugate, to decline (transitive) (gramm.)', 'to incline, to tilt; to conjugate, to decline (gramm.)'],
+      ['to return (intransitive); to repeat (על)', 'to return; to repeat (על)'],
+      ['to set (a pot on fire)', 'to set (a pot on fire)'],
+      ['to rot, to putrefy (lit.)', 'to rot, to putrefy (lit.)'],
+    ])('%s', (input, output) => {
+      expect(withoutGrammarLabels(input)).toBe(output);
+    });
+
+    it('drops the labels from active translations', () => {
+      const entry: PealimEntry = {
+        slug: '1-a', root: 'ק־ד־ם', translation: 'to advance, to progress (intransitive)', sourceUrl: 'https://www.pealim.com/dict/1-a/',
+        data: { voices: { active: { binyan: null, forms: { infinitive: 'לְהִתְקַדֵּם' } } } },
+      };
+      const res = buildRows([entry], new Map([['1-a', { binyan: 'hitpael' as const, rootNotes: [], everyday: {} }]]));
+      expect(res.verbs[0]).toMatchObject({ translation: 'to advance, to progress', translationWords: ' to advance to progress ' });
+    });
+
+    it('takes an active meaning from the active translations over Pealim\'s labelled one', () => {
+      const entry: PealimEntry = {
+        slug: '741-lehatis', root: 'ט־ו־ס', translation: 'to fly (transitive)', sourceUrl: 'https://www.pealim.com/dict/741-lehatis/',
+        data: { voices: { active: { binyan: null, forms: { infinitive: 'לְהָטִיס' } } } },
+      };
+      const res = buildRows([entry], new Map([['741-lehatis', { binyan: 'hifil' as const, rootNotes: [], everyday: {} }]]));
+      expect(res.verbs[0].translation).toBe(ACTIVE_TRANSLATIONS['741-lehatis']);
+    });
+
+    it('turns a meaning that was only a label into null, never an empty string', () => {
+      const entry: PealimEntry = {
+        slug: '1-a', root: 'ק־ד־ם', translation: '(intransitive)', sourceUrl: 'https://www.pealim.com/dict/1-a/',
+        data: { voices: { active: { binyan: null, forms: { infinitive: 'לְהִתְקַדֵּם' } } } },
+      };
+      const res = buildRows([entry], new Map([['1-a', { binyan: 'hitpael' as const, rootNotes: [], everyday: {} }]]));
+      expect(res.verbs[0]).toMatchObject({ translation: null, translationWords: null });
     });
   });
 

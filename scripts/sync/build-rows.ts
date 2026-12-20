@@ -1,4 +1,6 @@
 import { SLOTS } from '../../content/endings';
+import { ACTIVE_TRANSLATIONS } from '../../content/active-translations';
+import { PASSIVE_TRANSLATIONS, UNUSED_PASSIVES } from '../../content/passive-translations';
 import { breakDown } from '../../src/breakdown/breakdown';
 import { baseLetter, plain, rootKey, rootPlain, rootRadicals } from '../../src/shared/hebrew';
 import type { Binyan, Breakdown, FormSlot, RootNote } from '../../src/shared/types';
@@ -13,6 +15,8 @@ export interface VerbRow {
 export interface FormRow { verbRef: string; slot: FormSlot; form: string; plain: string; everyday: string; breakdown: Breakdown | null }
 export interface BuildResult {
   roots: RootRow[]; verbs: VerbRow[]; forms: FormRow[]; skipped: { slug: string; reason: string }[];
+  /** Slugs whose passive verb is in neither PASSIVE_TRANSLATIONS nor UNUSED_PASSIVES of content/passive-translations. */
+  untranslated: string[];
   coverage: Record<Binyan, { forms: number; explained: number }>;
   /** Per root-note sentence: the forms of every verb whose own page carries that note, and how many got a breakdown. */
   noteCoverage: Map<string, { forms: number; explained: number }>;
@@ -39,16 +43,51 @@ function formOf(forms: any, slot: FormSlot): string {
 
 const translationWords = (t: string): string => ` ${t.toLowerCase().replace(/[^\p{L}]+/gu, ' ').trim()} `;
 
+/** A grammar label, not a meaning: "transitive", "intransitive", "(both) transitive and intransitive". */
+const GRAMMAR_LABEL = /^(?:both )?(?:in)?transitive(?: and (?:in)?transitive)?$/i;
+
+/**
+ * The meaning without grammar labels: "(intransitive)" goes, "(a plane, transitive)" becomes "(a plane)".
+ * Every other note in parentheses stays.
+ */
+export function withoutGrammarLabels(t: string): string {
+  return t
+    .replace(/\s*\(([^()]*)\)/g, (whole, inner: string) => {
+      const parts = inner.split(/\s*,\s*/);
+      const kept = parts.filter((part) => !GRAMMAR_LABEL.test(part.trim()));
+      if (kept.length === parts.length) return whole;
+      return kept.length === 0 ? '' : ` (${kept.join(', ')})`;
+    })
+    .replace(/\s+([,;])/g, '$1')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
 /** The spec's lemma: the infinitive; for Pu'al/Huf'al (no infinitive) the past 3ms. Falls back to past 3ms; '' when neither exists. */
 function lemmaOf(binyan: Binyan, forms: any): string {
   if (binyan === 'pual' || binyan === 'hufal') return formOf(forms, 'past.3ms');
   return formOf(forms, 'infinitive') || formOf(forms, 'past.3ms');
 }
 
-export function buildRows(entries: PealimEntry[], pages: Map<string, PealimPage>): BuildResult {
+/** Where a passive verb's meaning comes from: content/passive-translations. */
+export interface PassiveSource { translations: Readonly<Record<string, string>>; unused: ReadonlySet<string> }
+const PASSIVES: PassiveSource = { translations: PASSIVE_TRANSLATIONS, unused: UNUSED_PASSIVES };
+
+/**
+ * A passive verb's meaning: its written translation; for a form Hebrew barely uses, a line that says so and gives
+ * the active verb; null when neither exists (the sync lists those).
+ */
+function passiveMeaning(slug: string, activeLemma: string, activeMeaning: string | null, passives: PassiveSource): string | null {
+  if (passives.unused.has(slug)) return `rarely used; the passive of ${activeLemma}${activeMeaning ? ` — ${activeMeaning}` : ''}`;
+  const written = passives.translations[slug];
+  return written === undefined ? null : withoutGrammarLabels(written) || null;
+}
+
+export function buildRows(entries: PealimEntry[], pages: Map<string, PealimPage>, passives: PassiveSource = PASSIVES): BuildResult {
   const verbs: VerbRow[] = [];
   const forms: FormRow[] = [];
   const skipped: BuildResult['skipped'] = [];
+  const untranslated: string[] = [];
   const coverage = Object.fromEntries(BINYANIM.map((b) => [b, { forms: 0, explained: 0 }])) as BuildResult['coverage'];
   const noteCoverage: BuildResult['noteCoverage'] = new Map();
   const rootMap = new Map<string, { row: RootRow; binyanim: Set<Binyan>; seen: Set<string> }>();
@@ -111,14 +150,21 @@ export function buildRows(entries: PealimEntry[], pages: Map<string, PealimPage>
     const rootNotes = acc.row.notes;
     // Distinct sentences of this page: a page that repeats a note still counts each form once under it.
     const noteTexts = new Set(notes.map((n) => n.text));
+    // An active meaning that leaned on a grammar label is replaced from content/active-translations;
+    // a meaning that was only a label is no meaning: null, never ''.
+    const activeMeaning = withoutGrammarLabels(ACTIVE_TRANSLATIONS[entry.slug] ?? entry.translation) || null;
     const addVoice = (voice: 'active' | 'passive', binyan: Binyan, src: any, lemma: string) => {
       const ref = `${entry.slug}:${voice}`;
+      // Pealim has no meaning for a Pu'al/Huf'al: it comes from content/passive-translations.
+      const translation = voice === 'active' ? activeMeaning : passiveMeaning(entry.slug, activeLemma, activeMeaning, passives);
+      if (voice === 'passive' && translation === null) untranslated.push(entry.slug);
       verbs.push({
         ref, rootKey: key, binyan, voice, slug: entry.slug,
         activeRef: voice === 'passive' ? `${entry.slug}:active` : null,
         lemma, lemmaPlain: plain(lemma),
-        translation: voice === 'active' ? entry.translation : null,
-        translationWords: voice === 'active' ? translationWords(entry.translation) : null,
+        translation,
+        // Search by meaning stays on active verbs, as before.
+        translationWords: voice === 'active' && translation !== null ? translationWords(translation) : null,
         sourceUrl: entry.sourceUrl,
       });
       acc!.binyanim.add(binyan);
@@ -153,5 +199,5 @@ export function buildRows(entries: PealimEntry[], pages: Map<string, PealimPage>
   }
 
   const roots = [...rootMap.values()].map(({ row, binyanim }) => ({ ...row, binyanCount: binyanim.size }));
-  return { roots, verbs, forms, skipped, coverage, noteCoverage };
+  return { roots, verbs, forms, skipped, untranslated, coverage, noteCoverage };
 }

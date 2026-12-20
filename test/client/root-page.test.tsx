@@ -16,6 +16,12 @@ import RootPage, { RootNotFound } from '../../src/client/pages/RootPage';
 import type { Route } from '../../src/client/router';
 import type { FormView, RootView, SearchHit } from '../../src/shared/types';
 import { fixtureRoot } from '../helpers/rootFixture';
+import { PASSIVE_TRANSLATIONS } from '../../content/passive-translations';
+import { verbMeaning } from '../../src/shared/verbMeaning';
+
+/** Text as React escapes it in markup. */
+const esc = (s: string): string =>
+  s.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#x27;' })[ch]!);
 
 const he = (s: string) => s.normalize('NFC');
 type RootRoute = Extract<Route, { name: 'root' }>;
@@ -43,7 +49,8 @@ describe('RootPage (brief)', () => {
     const html = renderToString(<RootPage route={route('piel', '2-ledaber')} initial={dvr} />);
     expect(html).toContain(he('לְדַבֵּר'));
     expect(html).toContain('to speak');
-    expect(html).toContain(he('passive of לְדַבֵּר'));
+    expect(html).toContain(esc(PASSIVE_TRANSLATIONS['2-ledaber']));
+    expect(html).not.toContain('passive of');
     expect(html).toContain('data-arm="paal"');
     expect(html).toMatch(/data-arm="paal"[^>]*data-empty="true"/);
     expect(html).toContain('https://www.pealim.com/dict/2-ledaber/');
@@ -209,7 +216,12 @@ describe('VerbForms', () => {
     const html = renderToString(<VerbForms verb={pual} selected={null} notes={[]} />);
     expect(html).not.toContain('Imperative');
     expect(html).not.toContain('Infinitive');
-    expect(html).toContain(he('passive of לְדַבֵּר'));
+    expect(html).toContain(esc(PASSIVE_TRANSLATIONS['2-ledaber']));
+  });
+  it('a passive verb without a translation falls back to "passive of" its active verb', () => {
+    const pual = dvr.verbs.find((v) => v.binyan === 'pual')!;
+    expect(verbMeaning({ ...pual, translation: null })).toBe(he(`passive of לְדַבֵּר (${pual.activeTranslation})`));
+    expect(verbMeaning(pual)).toBe(PASSIVE_TRANSLATIONS['2-ledaber']);
   });
   it('the selected form shows its breakdown under its row', () => {
     const piel = dvr.verbs.find((v) => v.binyan === 'piel')!;

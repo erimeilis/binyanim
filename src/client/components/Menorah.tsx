@@ -3,7 +3,7 @@ import { BINYANIM } from '../../../content/binyanim';
 import type { Binyan, RootView, VerbView } from '../../shared/types';
 import { slotPattern } from '../patternSlots';
 import { RADICAL_TEXT } from '../radicalColors';
-import { verbMeaning } from '../verbMeaning';
+import { verbMeaning } from '../../shared/verbMeaning';
 import Link from './Link';
 import { menorahLayout, type ArmLayout } from './menorahLayout';
 

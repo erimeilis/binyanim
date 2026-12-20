@@ -5,6 +5,8 @@ import { ENDINGS, SLOTS, SLOT_LABEL } from '../../content/endings';
 import { breakDown } from '../../src/breakdown/breakdown';
 import { baseLetter, skeleton } from '../../src/shared/hebrew';
 import type { Binyan, FormSlot, RootNote } from '../../src/shared/types';
+import { ACTIVE_TRANSLATIONS } from '../../content/active-translations';
+import { PASSIVE_TRANSLATIONS, UNUSED_PASSIVES } from '../../content/passive-translations';
 
 /** Radicals 1–4 and regular (non-final) letters, each letter optionally followed by `?`. */
 const TEMPLATE_GRAMMAR = /^(?:[1-4]|[אבגדהוזחטיכלמנסעפצקרשת]\??)+$/;
@@ -792,5 +794,41 @@ describe('engine round C: geminate, polel and two-note readings of forms the syn
     pin([['נִדֹּנּוּ', 'past.1p', 'nifal', ['נִ:pattern', 'דֹּ:root1', 'נּוּ:suffix']]], ['ד', 'ו', 'ן'], [MIDDLE_DISAPPEARS, FINAL_ASSIMILATES], HOLLOW_N);
     // 52-lamut מ־ו־ת: מַתִּי would need radical 3 merged with the suffix ת, and no note says so: no breakdown.
     expect(show('מַתִּי', 'past.1s', 'paal', ['מ', 'ו', 'ת'], [MIDDLE_DISAPPEARS])).toBeNull();
+  });
+});
+
+describe('passive translations', () => {
+  const all = Object.entries(PASSIVE_TRANSLATIONS);
+
+  it('has a real meaning for every passive verb: no empty text, no "passive of", no grammar label', () => {
+    expect(all.length).toBeGreaterThan(0);
+    for (const [slug, t] of all) {
+      expect(t.trim(), slug).not.toBe('');
+      expect(t, slug).not.toMatch(/passive of/i);
+      expect(t, slug).not.toMatch(/\btransitive\b|\bintransitive\b/i);
+      expect(t, slug).toBe(t.trim());
+    }
+  });
+
+  it('is keyed by Pealim slug', () => {
+    for (const [slug] of all) expect(slug).toMatch(/^\d+-[a-z0-9-]+$/);
+    for (const slug of UNUSED_PASSIVES) expect(slug).toMatch(/^\d+-[a-z0-9-]+$/);
+  });
+
+  it('gives a passive either a written meaning or the rarely-used line, never both', () => {
+    expect(UNUSED_PASSIVES.size).toBeGreaterThan(0);
+    for (const slug of UNUSED_PASSIVES) expect(PASSIVE_TRANSLATIONS[slug], slug).toBeUndefined();
+  });
+});
+
+describe('active translations', () => {
+  it('say the difference in words: no grammar label, no empty meaning', () => {
+    const all = Object.entries(ACTIVE_TRANSLATIONS);
+    expect(all.length).toBeGreaterThan(0);
+    for (const [slug, t] of all) {
+      expect(slug).toMatch(/^\d+-[a-z0-9-]+$/);
+      expect(t.trim(), slug).not.toBe('');
+      expect(t, slug).not.toMatch(/\btransitive\b|\bintransitive\b/i);
+    }
   });
 });

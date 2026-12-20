@@ -1,5 +1,6 @@
 import { BINYANIM } from '../../content/binyanim';
 import type { RootView } from '../shared/types';
+import { verbMeaning } from '../shared/verbMeaning';
 
 const DESCRIPTION_LIMIT = 300;
 
@@ -19,7 +20,7 @@ function describe(root: RootView): string {
   const plain = root.verbs
     .map((v) => {
       const binyan = BINYANIM.find((b) => b.id === v.binyan)?.name ?? v.binyan;
-      return `${v.lemma} (${binyan}) ${v.translation ?? 'passive of ' + v.activeLemma}`;
+      return `${v.lemma} (${binyan}) ${verbMeaning(v)}`;
     })
     .join(' · ')
     .replace(/\s+/g, ' ');

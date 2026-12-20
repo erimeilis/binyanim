@@ -8,6 +8,7 @@ import type { RootView } from '../../src/shared/types';
 import app from '../../src/worker/index';
 import { injectRoot } from '../../src/worker/shell';
 import { d1 } from '../helpers/d1';
+import { PASSIVE_TRANSLATIONS } from '../../content/passive-translations';
 
 const shell =
   '<html><head><title>Binyanim</title></head><body><div id="root"></div><script type="module" src="/a.js"></script></body></html>';
@@ -46,10 +47,22 @@ describe('injectRoot', () => {
     const json = /window\.__ROOT__=(.*?)<\/script>/s.exec(html)![1];
     expect(JSON.parse(json).key).toBe(dvr.key);
   });
-  it('describes each verb with binyan name and translation or passive-of', () => {
+  it('describes each verb with binyan name and translation, passive verbs too', () => {
     const html = injectRoot(shell, dvr, 'u');
     const desc = /name="description" content="([^"]*)"/.exec(html)![1];
     expect(desc).toContain('(Pi&#39;el)');
+    expect(desc).toContain(`(Pu&#39;al) ${PASSIVE_TRANSLATIONS['2-ledaber'].replace(/'/g, '&#39;')}`);
+    expect(desc).not.toContain('passive of');
+  });
+  it('gives an active verb without a translation no passive-of text', () => {
+    const bare = { ...dvr, verbs: dvr.verbs.map((v) => (v.voice === 'active' ? { ...v, translation: '' } : v)) };
+    const desc = /name="description" content="([^"]*)"/.exec(injectRoot(shell, bare, 'u'))![1];
+    expect(desc).not.toContain('passive of');
+    expect(desc).not.toContain('null');
+  });
+  it('falls back to passive-of for a passive verb without a translation', () => {
+    const bare = { ...dvr, verbs: dvr.verbs.map((v) => (v.voice === 'passive' ? { ...v, translation: null } : v)) };
+    const desc = /name="description" content="([^"]*)"/.exec(injectRoot(shell, bare, 'u'))![1];
     expect(desc).toContain('passive of');
   });
   it('escapes attribute values and script content', () => {

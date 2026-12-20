@@ -3,7 +3,7 @@ import { BINYANIM } from '../../../content/binyanim';
 import { SLOT_LABEL, SLOTS } from '../../../content/endings';
 import { plain } from '../../shared/hebrew';
 import type { FormSlot, RootNote, Tense, VerbView } from '../../shared/types';
-import { verbMeaning } from '../verbMeaning';
+import { verbMeaning } from '../../shared/verbMeaning';
 import BreakdownView from './BreakdownView';
 import FormText from './FormText';
 
