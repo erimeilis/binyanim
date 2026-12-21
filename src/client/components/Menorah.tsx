@@ -59,16 +59,22 @@ function Drawing({ empty }: { empty: (b: Binyan) => boolean }) {
   );
 }
 
-/** The binyan's past pattern; with a root, its radicals slotted in for the C's, each in its colour. */
+/**
+ * The binyan's past pattern; with a root, its radicals slotted in for the C's, each in its colour. Hebrew always reads
+ * right to left: once a root letter is in, every character of the pattern (Latin vowels too) is laid out right to left,
+ * so `niשׁlaט` reads נ-i-שׁ-l-a-ט from the right. A bare `niCCaC` has no Hebrew and stays left to right.
+ */
 export function Pattern({ display, radicals }: { display: string; radicals: readonly string[] }) {
+  const alts = slotPattern(display, radicals);
+  const hebrew = alts.some((alt) => alt.some((p) => p.radical));
   return (
-    <span dir="ltr" className="font-mono text-sm">
-      {slotPattern(display, radicals).map((alt, i) => (
+    <span dir={hebrew ? 'rtl' : 'ltr'} style={hebrew ? { unicodeBidi: 'bidi-override' } : undefined} className="font-mono text-sm">
+      {alts.map((alt, i) => (
         <Fragment key={i}>
           {i > 0 && ' / '}
           {alt.map((p, j) =>
             p.radical ? (
-              <span key={j} dir="ltr" lang="he" data-radical={p.radical} className={`font-sans text-base font-semibold ${RADICAL_TEXT[p.radical]}`} title={`root letter ${p.radical}`}>
+              <span key={j} lang="he" data-radical={p.radical} className={`font-sans text-base font-semibold ${RADICAL_TEXT[p.radical]}`} title={`root letter ${p.radical}`}>
                 {p.text}
               </span>
             ) : (

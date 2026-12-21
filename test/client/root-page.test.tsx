@@ -7,7 +7,7 @@ import { SLOT_LABEL, SLOTS } from '../../content/endings';
 import { HITPAEL_RULE } from '../../content/rules';
 import { breakDown } from '../../src/breakdown/breakdown';
 import BreakdownView from '../../src/client/components/BreakdownView';
-import Menorah from '../../src/client/components/Menorah';
+import Menorah, { Pattern } from '../../src/client/components/Menorah';
 import { parseSlotPerson } from '../../src/client/components/PersonIcon';
 import RootNotes from '../../src/client/components/RootNotes';
 import RootWords, { groupWords, toneOf } from '../../src/client/components/RootWords';
@@ -135,7 +135,8 @@ describe('Menorah', () => {
     expect(radicals.length).toBeGreaterThan(0);
     for (const s of radicals) {
       expect(s).toContain('lang="he"');
-      expect(s).toContain('dir="ltr"');
+      // No direction of its own: the pattern around it lays every character out right to left.
+      expect(s).not.toContain('dir=');
     }
     expect(html).toContain('line-clamp-1');
     expect(html).not.toMatch(/\w+:line-clamp-/);
@@ -152,6 +153,17 @@ describe('Menorah', () => {
     const pielRow = html.match(/<li[^>]*data-row="piel"[\s\S]*?<\/li>/)![0];
     expect(pielRow).toContain('CiCeC');
     expect(pielRow).not.toContain('data-radical');
+  });
+});
+
+describe('Pattern', () => {
+  it('lays a pattern with root letters out right to left, every character', () => {
+    const html = renderToString(<Pattern display="niCCaC" radicals={['שׁ', 'ל', 'ט']} />);
+    expect(html).toMatch(/^<span dir="rtl" style="unicode-bidi:bidi-override"/);
+    expect(html).not.toContain('dir="ltr"');
+  });
+  it('keeps a bare pattern (no Hebrew) left to right', () => {
+    expect(renderToString(<Pattern display="niCCaC" radicals={[]} />)).toMatch(/^<span dir="ltr" class=/);
   });
 });
 
