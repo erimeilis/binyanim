@@ -8,6 +8,7 @@ import { breakDown } from '../../src/breakdown/breakdown';
 import { parsePealimPage, withRadicals } from '../../scripts/sync/pealim-page';
 import { rootKey, rootRadicals } from '../../src/shared/hebrew';
 import { d1 } from '../helpers/d1';
+import { migrate } from '../helpers/migrate';
 
 const entries: PealimEntry[] = JSON.parse(readFileSync('test/fixtures/entries.json', 'utf8'));
 const pages = new Map(entries.map((e) => [e.slug, parsePealimPage(readFileSync(`test/fixtures/${e.slug}.html`, 'utf8'))]));
@@ -310,11 +311,11 @@ describe('buildRows', () => {
 });
 
 describe('schema', () => {
-  it('creates the six indexes', () => {
+  it('creates the seven indexes', () => {
     const db = new Database(':memory:');
-    db.exec(readFileSync('migrations/0001_init.sql', 'utf8'));
+    migrate(db);
     const names = (db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND name LIKE 'idx_%'").all() as { name: string }[]).map((x) => x.name).sort();
-    expect(names).toEqual(['idx_forms_everyday', 'idx_forms_plain', 'idx_roots_letter', 'idx_roots_plain', 'idx_verbs_lemma', 'idx_verbs_root']);
+    expect(names).toEqual(['idx_forms_everyday', 'idx_forms_plain', 'idx_roots_letter', 'idx_roots_plain', 'idx_verbs_lemma', 'idx_verbs_root', 'idx_words_root']);
   });
 
   it('d1 adapter batches in a transaction', async () => {

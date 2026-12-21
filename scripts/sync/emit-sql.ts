@@ -1,12 +1,14 @@
 import type { BuildResult } from './build-rows';
+import type { WordRow } from './build-words';
 import type { PealimPage } from './pealim-page';
+import type { WordPage } from './word-page';
 
 /** Filter fragment selecting the active data version; shared with the Worker's queries. */
 export const activeVersionSql = (column = 'version'): string =>
   `${column} = CAST((SELECT value FROM meta WHERE key = 'active_version') AS INTEGER)`;
 export const ACTIVE_VERSION_SQL = activeVersionSql();
 
-const DATA_TABLES = ['forms', 'verbs', 'roots'] as const;
+const DATA_TABLES = ['forms', 'verbs', 'roots', 'words'] as const;
 
 export function sqlString(s: string | null): string {
   return s === null ? 'NULL' : `'${s.replace(/'/g, "''")}'`;
@@ -15,7 +17,7 @@ export function sqlString(s: string | null): string {
 const json = (v: unknown): string => sqlString(JSON.stringify(v));
 
 /** INSERT statements for one data version; each returned file holds whole statements, at most maxStatementsPerFile. */
-export function emitDataSql(result: BuildResult, version: number, maxStatementsPerFile: number): string[] {
+export function emitDataSql(result: BuildResult, version: number, maxStatementsPerFile: number, words: readonly WordRow[] = []): string[] {
   if (!Number.isInteger(version)) throw new Error(`version must be an integer, got ${version}`);
   if (!Number.isInteger(maxStatementsPerFile) || maxStatementsPerFile < 1) throw new Error('maxStatementsPerFile must be a positive integer');
 
@@ -45,6 +47,12 @@ export function emitDataSql(result: BuildResult, version: number, maxStatementsP
     );
   }
 
+  for (const w of words) {
+    statements.push(
+      `INSERT INTO words (version, slug, root_key, lemma, translation, pos, gender, pattern, pattern_key, source_url, page_missing) VALUES (${version}, ${sqlString(w.slug)}, ${sqlString(w.rootKey)}, ${sqlString(w.lemma)}, ${sqlString(w.translation)}, ${sqlString(w.pos)}, ${sqlString(w.gender)}, ${sqlString(w.pattern)}, ${sqlString(w.patternKey)}, ${sqlString(w.sourceUrl)}, ${w.pageMissing ? 1 : 0});`,
+    );
+  }
+
   const files: string[] = [];
   for (let i = 0; i < statements.length; i += maxStatementsPerFile) {
     files.push(statements.slice(i, i + maxStatementsPerFile).join('\n') + '\n');
@@ -68,4 +76,13 @@ export function emitSwapSql(version: number): string {
 
 export function emitPageCacheSql(slug: string, page: PealimPage, nowMs: number): string {
   return `INSERT OR REPLACE INTO pealim_pages (slug, binyan, root_notes, everyday, fetched_at) VALUES (${sqlString(slug)}, ${sqlString(page.binyan)}, ${json(page.rootNotes)}, ${json(page.everyday)}, ${nowMs});\n`;
+}
+
+/** A word page that answered 404 or 410, cached with that status (see readCachedWordPages for how long it counts). */
+export function emitWordPageMissingSql(slug: string, status: 404 | 410, nowMs: number): string {
+  return `INSERT OR REPLACE INTO pealim_word_pages (slug, pos, gender, pattern, pattern_key, fetched_at, missing_status) VALUES (${sqlString(slug)}, NULL, NULL, NULL, NULL, ${nowMs}, ${status});\n`;
+}
+
+export function emitWordPageCacheSql(slug: string, page: WordPage, nowMs: number): string {
+  return `INSERT OR REPLACE INTO pealim_word_pages (slug, pos, gender, pattern, pattern_key, fetched_at) VALUES (${sqlString(slug)}, ${sqlString(page.pos)}, ${sqlString(page.gender)}, ${sqlString(page.pattern)}, ${sqlString(page.patternKey)}, ${nowMs});\n`;
 }

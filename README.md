@@ -34,7 +34,9 @@ npm run typecheck
 
 1. Reads the verb entries from the `pealim` D1 with SELECT statements only.
 2. Fetches each Pealim verb page once and caches it.
-3. Builds a new data version and swaps it in.
+3. Reads the other entries with a root (nouns, adjectives, …), and fetches and caches once the Pealim page of
+   each one whose root is on the site, for its part of speech, gender and noun pattern.
+4. Builds a new data version and swaps it in.
 
 Flags:
 
@@ -42,7 +44,7 @@ Flags:
 | --- | --- |
 | `--target=local\|remote` | Which `binyanim` database to write. Required. |
 | `--delay=ms` | Pause between Pealim page fetches. Default `3000`. |
-| `--limit=n` | Use only the first `n` entries. Allowed only with `--target=local` or `--dry-run`. |
+| `--limit=n` | Use only the first `n` verb entries, and fetch only the word pages of their roots. Allowed only with `--target=local` or `--dry-run`. |
 | `--dry-run` | Do everything except write. |
 
 Reading the `pealim` D1 goes through wrangler, so it needs Cloudflare credentials for the account that
@@ -75,7 +77,8 @@ deploys. Connect the repository once in the dashboard (Workers & Pages → Creat
 | Deploy command | `npx wrangler deploy` |
 | API token | The default build token. It has Workers Scripts Edit and Workers Routes Edit, which the Custom Domain needs. |
 
-Workers Builds does not run D1 migrations or the sync; run those from this machine as above.
+Workers Builds does not run D1 migrations or the sync; run those from this machine as above. Apply a new
+migration (`npm run db:migrate:remote`) before pushing code that reads its tables: the Worker deploys on push.
 
 `npm run build` runs the Vite build, which writes the Worker's deploy config (`dist/binyanim/wrangler.json`,
 pointed to by `.wrangler/deploy/config.json`). `wrangler deploy` then uploads that build: the Worker and the

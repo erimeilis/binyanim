@@ -3,6 +3,7 @@ import { fetchRoot } from '../api';
 import Menorah, { type SelectedVerb } from '../components/Menorah';
 import RootLetters from '../components/RootLetters';
 import RootNotes from '../components/RootNotes';
+import RootWords from '../components/RootWords';
 import Link from '../components/Link';
 import { REVEAL_EVENT, revealHref } from '../reveal';
 import VerbForms from '../components/VerbForms';
@@ -160,6 +161,8 @@ export default function RootPage({ route, initial, navigate }: {
           )}
         </div>
       </div>
+      {/* A root from a Worker before words (inlined or fetched; an open tab can outlive a rollback) has none. */}
+      <RootWords words={root.words ?? []} />
     </div>
   );
 }

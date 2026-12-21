@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { buildRows, type PealimEntry } from '../../scripts/sync/build-rows';
 import { ACTIVE_VERSION_SQL, emitDataSql, emitPageCacheSql, emitSwapSql, sqlString } from '../../scripts/sync/emit-sql';
 import { parsePealimPage } from '../../scripts/sync/pealim-page';
+import { migrate } from '../helpers/migrate';
 
 const entries: PealimEntry[] = JSON.parse(readFileSync('test/fixtures/entries.json', 'utf8'));
 const pages = new Map(entries.map((e) => [e.slug, parsePealimPage(readFileSync(`test/fixtures/${e.slug}.html`, 'utf8'))]));
@@ -11,7 +12,7 @@ const result = buildRows(entries, pages);
 
 const freshDb = () => {
   const db = new Database(':memory:');
-  db.exec(readFileSync('migrations/0001_init.sql', 'utf8'));
+  migrate(db);
   return db;
 };
 const count = (db: Database.Database, table: string, where = ACTIVE_VERSION_SQL) =>
@@ -65,7 +66,7 @@ describe('emitDataSql / emitSwapSql', () => {
     for (const f of emitDataSql(result, 2, 500)) db.exec(f);
     // Only the delete statements of the swap to 2, without its switch: version 1 is still active, so nothing goes.
     const deletes = emitSwapSql(2).split('\n').filter((s) => s.startsWith('DELETE'));
-    expect(deletes).toHaveLength(3);
+    expect(deletes).toHaveLength(4);
     db.exec(deletes.join('\n'));
     expect(count(db, 'verbs', 'version = 1')).toBe(result.verbs.length);
     expect(count(db, 'verbs', 'version = 2')).toBe(result.verbs.length);

@@ -8,6 +8,8 @@ import type { RootListItem, RootStats, RootView, SearchHit } from '../../src/sha
 import app from '../../src/worker/index';
 import { FORM_SEARCH_SQL, getRoot } from '../../src/worker/queries';
 import { d1 } from '../helpers/d1';
+import { fixtureWords } from '../helpers/fixtureWords';
+import { migrate } from '../helpers/migrate';
 
 const entries: PealimEntry[] = JSON.parse(readFileSync('test/fixtures/entries.json', 'utf8'));
 const pages = new Map(entries.map((e) => [e.slug, parsePealimPage(readFileSync(`test/fixtures/${e.slug}.html`, 'utf8'))]));
@@ -17,8 +19,8 @@ let env: { DB: D1Database; ASSETS: Fetcher };
 
 beforeAll(() => {
   const db = new Database(':memory:');
-  db.exec(readFileSync('migrations/0001_init.sql', 'utf8'));
-  for (const f of emitDataSql(result, 1, 500)) db.exec(f);
+  migrate(db);
+  for (const f of emitDataSql(result, 1, 500, fixtureWords(result))) db.exec(f);
   db.exec(emitSwapSql(1));
   const nfc = (s: string) => s.normalize('NFC');
   const addRoot = (root: string, key: string, id: number, slug: string) => {
@@ -184,6 +186,22 @@ describe('GET /api/search', () => {
   });
 });
 
+describe('words with a root', () => {
+  it('returns the nouns, adjectives, … of a root with their part of speech, gender and pattern', async () => {
+    const root = (await get('/api/root/' + encodeURIComponent('דבר'))) as RootView;
+    expect(root.words).toEqual([
+      {
+        slug: '6000-dibur', lemma: 'דִּיבּוּר'.normalize('NFC'), translation: 'speech, talk; speaking, talking',
+        pos: 'noun', gender: 'masculine', pattern: 'kittul', patternKey: 'qittul', sourceUrl: 'https://www.pealim.com/dict/6000-dibur/',
+      },
+    ]);
+  });
+  it('gives an empty list for a root without words', async () => {
+    const root = (await get('/api/root/' + encodeURIComponent('כתב'))) as RootView;
+    expect(root.words).toEqual([]);
+  });
+});
+
 describe('GET /api/roots', () => {
   it('lists roots by first letter', async () => {
     const list = (await get('/api/roots?letter=' + encodeURIComponent('ד'))) as RootListItem[];
@@ -238,7 +256,7 @@ describe('D1 errors', () => {
 describe('Hebrew form search query plan', () => {
   it('looks up forms by (version, everyday) and (version, plain), never by version alone', () => {
     const db = new Database(':memory:');
-    db.exec(readFileSync('migrations/0001_init.sql', 'utf8'));
+    migrate(db);
     const steps = (db.prepare('EXPLAIN QUERY PLAN ' + FORM_SEARCH_SQL).all('a', 'b', 'a', 'b') as { detail: string }[]).map((s) => s.detail);
     expect(steps).toContain('SEARCH f USING INDEX idx_forms_everyday (version=? AND everyday=?)');
     expect(steps).toContain('SEARCH f USING INDEX idx_forms_plain (version=? AND plain=?)');
@@ -257,7 +275,7 @@ describe('getRoot during a swap', () => {
   /** A D1 whose swap to version 2 lands just before the n-th call that reaches the database (a direct read or a batch). */
   const racing = (n: number) => {
     const db = new Database(':memory:');
-    db.exec(readFileSync('migrations/0001_init.sql', 'utf8'));
+    migrate(db);
     for (const f of emitDataSql(result, 1, 500)) db.exec(f);
     db.exec(emitSwapSql(1));
     for (const f of emitDataSql(reversed, 2, 500)) db.exec(f);

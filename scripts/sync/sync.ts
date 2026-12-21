@@ -7,8 +7,10 @@ import { rootRadicals } from '../../src/shared/hebrew';
 import type { Binyan, RootNote } from '../../src/shared/types';
 import { buildRows, type BuildResult, type PealimEntry } from './build-rows';
 import { PEALIM_CONFIG, wranglerExec, type D1Exec } from './d1-exec';
-import { emitDataSql, emitPageCacheSql, emitSwapSql } from './emit-sql';
+import { buildWords, wordRootKey, type KnownWordPage, type WordEntry } from './build-words';
+import { emitDataSql, emitPageCacheSql, emitSwapSql, emitWordPageCacheSql, emitWordPageMissingSql } from './emit-sql';
 import { parsePealimPage, withRadicals, type PealimPage } from './pealim-page';
+import { EMPTY_WORD_PAGE, parseWordPage, type WordPage } from './word-page';
 
 export interface SyncDeps {
   pealim: D1Exec;
@@ -35,20 +37,57 @@ export const backoffMs = (attempt: number, baseMs: number, maxMs = 10 * 60 * 100
 interface EntryRow { slug: string; root: string; translation: string; source_url: string; data: string }
 interface PageRow { slug: string; binyan: string | null; root_notes: string; everyday: string }
 
-async function readEntries(pealim: D1Exec, limit: number | null): Promise<PealimEntry[]> {
-  const entries: PealimEntry[] = [];
-  while (limit === null || entries.length < limit) {
-    const size = limit === null ? BATCH : Math.min(BATCH, limit - entries.length);
-    const rows = await pealim.query<EntryRow>(
-      'pealim',
-      `SELECT slug, root, translation, source_url, data FROM entries WHERE is_verb = 1 ORDER BY id LIMIT ${size} OFFSET ${entries.length}`,
-    );
-    for (const r of rows) {
-      entries.push({ slug: r.slug, root: r.root, translation: r.translation, sourceUrl: r.source_url, data: typeof r.data === 'string' ? JSON.parse(r.data) : r.data });
-    }
+/** Every row of a Pealim SELECT (written without LIMIT/OFFSET), read in batches; at most `limit` rows when given. */
+async function readBatched<R, T>(pealim: D1Exec, select: string, toItem: (row: R) => T, limit: number | null = null): Promise<T[]> {
+  const items: T[] = [];
+  while (limit === null || items.length < limit) {
+    const size = limit === null ? BATCH : Math.min(BATCH, limit - items.length);
+    const rows = await pealim.query<R>('pealim', `${select} LIMIT ${size} OFFSET ${items.length}`);
+    for (const r of rows) items.push(toItem(r));
     if (rows.length < size) break;
   }
-  return entries;
+  return items;
+}
+
+const readEntries = (pealim: D1Exec, limit: number | null): Promise<PealimEntry[]> =>
+  readBatched<EntryRow, PealimEntry>(
+    pealim,
+    'SELECT slug, root, translation, source_url, data FROM entries WHERE is_verb = 1 ORDER BY id',
+    (r) => ({ slug: r.slug, root: r.root, translation: r.translation, sourceUrl: r.source_url, data: typeof r.data === 'string' ? JSON.parse(r.data) : r.data }),
+    limit,
+  );
+
+interface WordEntryRow { slug: string; root: string; lemma: string; translation: string; source_url: string; kind: string | null }
+
+/**
+ * Every non-verb Pealim entry that has a root (nouns, adjectives, adverbs, …), read in batches. An entry with any
+ * conjugation (`voices`, e.g. a passive-only verb) is a verb whatever its is_verb says, and is not read. Which root a word
+ * belongs to is decided after, by wordRootKey, the same in full and limited runs: raw root strings differ in spelling.
+ */
+const readWordEntries = (pealim: D1Exec): Promise<WordEntry[]> =>
+  readBatched<WordEntryRow, WordEntry>(
+    pealim,
+    "SELECT slug, root, lemma, translation, source_url, json_extract(data, '$.inflectionKind') AS kind FROM entries WHERE is_verb = 0 AND json_extract(data, '$.voices') IS NULL AND root IS NOT NULL AND root <> '' ORDER BY id",
+    (r) => ({ slug: r.slug, root: r.root, lemma: r.lemma, translation: r.translation, sourceUrl: r.source_url, kind: r.kind }),
+  );
+
+/** How long a cached 404 word page counts before a sync asks for it again; a 410 counts for good. */
+const MISSING_PAGE_RECHECK_MS = 30 * 24 * 60 * 60 * 1000;
+
+async function readCachedWordPages(binyanim: D1Exec, nowMs: number): Promise<Map<string, KnownWordPage>> {
+  const rows = await binyanim.query<{ slug: string; pos: string | null; gender: WordPage['gender']; pattern: string | null; pattern_key: string | null; missing_status: 404 | 410 | null }>(
+    'binyanim',
+    // A page read as nothing (no part of speech) is not a cache hit: the next run fetches it again. A missing one is,
+    // a 410 for good and a 404 for MISSING_PAGE_RECHECK_MS.
+    `SELECT slug, pos, gender, pattern, pattern_key, missing_status FROM pealim_word_pages
+     WHERE pos IS NOT NULL OR missing_status = 410 OR (missing_status = 404 AND fetched_at > ${nowMs - MISSING_PAGE_RECHECK_MS})`,
+  );
+  return new Map(
+    rows.map((r) => [
+      r.slug,
+      { pos: r.pos, gender: r.gender, pattern: r.pattern, patternKey: r.pattern_key, ...(r.missing_status === null ? {} : { missing: r.missing_status }) },
+    ]),
+  );
 }
 
 async function readCachedPages(binyanim: D1Exec): Promise<Map<string, PealimPage>> {
@@ -70,6 +109,22 @@ async function fetchWithRetry(deps: SyncDeps, url: string): Promise<string> {
     } catch (err) {
       const status = statusOf(err);
       if (status === null || !shouldRetryStatus(status) || attempt + 1 >= MAX_ATTEMPTS) throw err;
+    }
+    await deps.sleep(backoffMs(attempt, BACKOFF_BASE_MS));
+  }
+}
+
+/**
+ * Run one idempotent D1 write (a page cache INSERT OR REPLACE), retrying any failure with the fetch backoff: a wrangler
+ * call can hit a passing network error, and one lost write must not end a run of thousands of fetches.
+ */
+async function writeWithRetry(deps: SyncDeps, sql: string): Promise<void> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await deps.binyanim.query('binyanim', sql);
+      return;
+    } catch (err) {
+      if (attempt + 1 >= MAX_ATTEMPTS) throw err;
     }
     await deps.sleep(backoffMs(attempt, BACKOFF_BASE_MS));
   }
@@ -104,6 +159,59 @@ function noteLines(entries: PealimEntry[], pages: Map<string, PealimPage>, cover
   return lines;
 }
 
+/**
+ * Fetch, parse and cache the page of every item not in `pages` yet (in place), one request at a time with the delay
+ * between fetches. A 404/410 page skips its item; any other failure stops the sync (the cache keeps what was fetched,
+ * so a rerun resumes). `alreadyFetched` counts fetches made before, so the delay also separates two calls.
+ */
+async function fetchMissingPages<T extends { slug: string; sourceUrl: string }, P>(
+  deps: SyncDeps,
+  opts: SyncOptions,
+  items: readonly T[],
+  pages: Map<string, P>,
+  parsePage: (html: string) => P,
+  cacheSql: (slug: string, page: P, nowMs: number) => string,
+  skipped: { slug: string; reason: string }[],
+  alreadyFetched = 0,
+  /** When given, a 404/410 page is cached with its status (`sql`) and its item kept with `page`; otherwise it is skipped. */
+  missing?: { page: (status: 404 | 410) => P; sql: (slug: string, status: 404 | 410, nowMs: number) => string },
+) {
+  let fetched = 0;
+  const usable: T[] = [];
+  for (const item of items) {
+    if (!pages.has(item.slug)) {
+      if (fetched + alreadyFetched > 0) await deps.sleep(opts.delayMs);
+      let html: string;
+      try {
+        html = await fetchWithRetry(deps, item.sourceUrl);
+      } catch (err) {
+        const status = statusOf(err);
+        if ((status === 404 || status === 410) && missing) {
+          if (!opts.dryRun) await writeWithRetry(deps, missing.sql(item.slug, status, deps.now()).trim());
+          pages.set(item.slug, missing.page(status));
+          fetched++;
+          usable.push(item);
+          continue;
+        }
+        if (status === 404 || status === 410) {
+          skipped.push({ slug: item.slug, reason: `page ${status}` });
+          fetched++;
+          continue;
+        }
+        throw err;
+      }
+      const page = parsePage(html);
+      // A dry run writes nothing, the page cache included.
+      if (!opts.dryRun) await writeWithRetry(deps, cacheSql(item.slug, page, deps.now()).trim());
+      pages.set(item.slug, page);
+      fetched++;
+      deps.log(`fetched ${item.slug} (${fetched + alreadyFetched})`);
+    }
+    usable.push(item);
+  }
+  return { usable, fetched };
+}
+
 export async function runSync(deps: SyncDeps, opts: SyncOptions): Promise<{ report: string; version: number | null }> {
   const all = await readEntries(deps.pealim, opts.limit);
   const pages = await readCachedPages(deps.binyanim);
@@ -115,33 +223,24 @@ export async function runSync(deps: SyncDeps, opts: SyncOptions): Promise<{ repo
   }
   const cached = entries.filter((e) => pages.has(e.slug)).length;
 
-  let fetched = 0;
-  const usable: PealimEntry[] = [];
-  for (const entry of entries) {
-    if (!pages.has(entry.slug)) {
-      if (fetched > 0) await deps.sleep(opts.delayMs);
-      let html: string;
-      try {
-        html = await fetchWithRetry(deps, entry.sourceUrl);
-      } catch (err) {
-        const status = statusOf(err);
-        if (status === 404 || status === 410) {
-          skipped.push({ slug: entry.slug, reason: `page ${status}` });
-          fetched++;
-          continue;
-        }
-        throw err;
-      }
-      const page = parsePealimPage(html);
-      await deps.binyanim.query('binyanim', emitPageCacheSql(entry.slug, page, deps.now()).trim());
-      pages.set(entry.slug, page);
-      fetched++;
-      deps.log(`fetched ${entry.slug} (${fetched})`);
-    }
-    usable.push(entry);
-  }
+  const verbFetch = await fetchMissingPages(deps, opts, entries, pages, parsePealimPage, emitPageCacheSql, skipped);
+  const usable = verbFetch.usable;
 
   const result = buildRows(usable, pages);
+
+  // Words (nouns, adjectives, …) of the roots just built: each word page is fetched once and cached like verb pages.
+  const rootKeys = new Set(result.roots.map((r) => r.key));
+  const wordEntries = (await readWordEntries(deps.pealim)).filter(
+    (w) => w.sourceUrl.startsWith(PEALIM_URL_PREFIX) && rootKeys.has(wordRootKey(w)),
+  );
+  const wordPages = await readCachedWordPages(deps.binyanim, deps.now());
+  const wordsCached = wordEntries.filter((w) => wordPages.has(w.slug)).length;
+  const wordFetch = await fetchMissingPages(deps, opts, wordEntries, wordPages, parseWordPage, emitWordPageCacheSql, skipped, verbFetch.fetched, {
+    page: (status) => ({ ...EMPTY_WORD_PAGE, missing: status }),
+    sql: emitWordPageMissingSql,
+  });
+  // A word whose page is missing (404/410) still has its lemma, meaning and root: it is kept, without page details.
+  const words = buildWords(wordEntries, wordPages, rootKeys);
   const lines: string[] = [];
   for (const [binyan, c] of Object.entries(result.coverage)) {
     const verbs = result.verbs.filter((v) => v.binyan === binyan).length;
@@ -152,7 +251,8 @@ export async function runSync(deps: SyncDeps, opts: SyncOptions): Promise<{ repo
   for (const s of [...skipped, ...result.skipped]) lines.push(`skipped ${s.slug}: ${s.reason}`);
   for (const slug of result.untranslated) lines.push(`no passive translation ${slug}: add it to content/passive-translations.ts`);
   lines.push(`passive verbs without a translation: ${result.untranslated.length}`);
-  lines.push(`pages fetched ${fetched}, cached ${cached}`);
+  lines.push(`pages fetched ${verbFetch.fetched}, cached ${cached}`);
+  lines.push(`words ${words.length} (${words.filter((w) => w.pos !== null).length} with a part of speech); word pages fetched ${wordFetch.fetched}, cached ${wordsCached}`);
 
   if (opts.dryRun) {
     lines.push('dry run: nothing written');
@@ -162,7 +262,7 @@ export async function runSync(deps: SyncDeps, opts: SyncOptions): Promise<{ repo
 
   const version = (await activeVersion(deps.binyanim)) + 1;
   const dir = await mkdtemp(join(tmpdir(), 'binyanim-sync-'));
-  const files = [...emitDataSql(result, version, opts.maxStatementsPerFile ?? MAX_STATEMENTS_PER_FILE), emitSwapSql(version)];
+  const files = [...emitDataSql(result, version, opts.maxStatementsPerFile ?? MAX_STATEMENTS_PER_FILE, words), emitSwapSql(version)];
   for (const [i, sql] of files.entries()) {
     const file = join(dir, `${String(i).padStart(4, '0')}.sql`);
     await writeFile(file, sql);

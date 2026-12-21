@@ -10,13 +10,14 @@ import BreakdownView from '../../src/client/components/BreakdownView';
 import Menorah from '../../src/client/components/Menorah';
 import { parseSlotPerson } from '../../src/client/components/PersonIcon';
 import RootNotes from '../../src/client/components/RootNotes';
+import RootWords, { groupWords } from '../../src/client/components/RootWords';
 import { autoRoute } from '../../src/client/components/SearchBox';
 import VerbForms, { tabFollowing } from '../../src/client/components/VerbForms';
 import { slotPattern } from '../../src/client/patternSlots';
 import { AFFIX_BG_SHADE, AFFIX_TEXT, NEUTRAL_TEXT, RADICAL_BORDER, RADICAL_DARK_HEX, RADICAL_DECORATION, RADICAL_HEX, RADICAL_TEXT } from '../../src/client/radicalColors';
 import RootPage, { RootNotFound } from '../../src/client/pages/RootPage';
 import type { Route } from '../../src/client/router';
-import type { FormView, RootView, SearchHit } from '../../src/shared/types';
+import type { FormView, RootView, SearchHit, WordView } from '../../src/shared/types';
 import { fixtureRoot } from '../helpers/rootFixture';
 import { PASSIVE_TRANSLATIONS } from '../../content/passive-translations';
 import { verbMeaning } from '../../src/shared/verbMeaning';
@@ -570,5 +571,58 @@ describe('client source', () => {
     const files = (dir: string): string[] =>
       readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? files(join(dir, f)) : [join(dir, f)]));
     for (const f of files('src/client')) expect(readFileSync(f, 'utf8'), f).not.toContain('dangerouslySetInnerHTML');
+  });
+});
+
+describe('RootWords', () => {
+  const word = (slug: string, pos: string | null, extra: Partial<WordView> = {}): WordView => ({
+    slug, lemma: slug, translation: 'to x, to y', pos, gender: null, pattern: null, patternKey: null,
+    sourceUrl: `https://www.pealim.com/dict/${slug}/`, ...extra,
+  });
+
+  it('the root page lists its words under their part of speech, with gender, pattern and action-noun binyan', () => {
+    const html = renderToString(<RootPage route={route('piel', '2-ledaber')} initial={dvr} />);
+    const section = /<section aria-labelledby="root-words-title"[^>]*>(.*?)<\/section>/s.exec(html)![1];
+    expect(section).toContain('Words with this root');
+    expect(section).toContain('Nouns');
+    expect(section).toContain(he('דִּיבּוּר'));
+    expect(section).toContain('speech, talk; speaking, talking');
+    expect(section).toContain('m.');
+    expect(section).toContain(esc('kittul pattern · Pi\'el action nouns'));
+    expect(section).toContain('href="https://www.pealim.com/dict/6000-dibur/"');
+  });
+
+  it('groups nouns, adjectives, adverbs, … in that order, the rest last; keeps a leading "to" ("to the right")', () => {
+    const groups = groupWords([word('a', 'adverb'), word('b', 'noun'), word('c', null), word('d', 'adjective'), word('e', 'particle')]);
+    expect(groups.map((g) => g.title)).toEqual(['Nouns', 'Adjectives', 'Adverbs', 'Other words']);
+    expect(groups.at(-1)!.words.map((w) => w.slug)).toEqual(['c', 'e']);
+    expect(renderToString(<RootWords words={[word('b', 'noun', { translation: 'to the right' })]} />)).toContain('to the right');
+  });
+
+  it('marks the gender of a noun only, never of an adjective', () => {
+    const html = renderToString(<RootWords words={[word('n', 'noun', { gender: 'feminine' }), word('a', 'adjective', { gender: 'masculine' })]} />);
+    expect(html).toContain('title="feminine"');
+    expect(html).not.toContain('title="masculine"');
+  });
+
+  it('names Hif\'il for both of its action-noun patterns, haktala and aktala', () => {
+    for (const [pattern, patternKey] of [['haktala', 'haqtala'], ['aktala', 'aqtala']]) {
+      expect(renderToString(<RootWords words={[word('n', 'noun', { pattern, patternKey })]} />)).toContain(esc(`${pattern} pattern · Hif'il action nouns`));
+    }
+  });
+
+  it('links no Pealim page that is missing', () => {
+    expect(renderToString(<RootWords words={[word('n', 'noun', { sourceUrl: null })]} />)).not.toContain('Pealim');
+  });
+
+  it('renders a root that has no words field (from a Worker before words)', () => {
+    const { words: _omitted, ...old } = dvr;
+    const html = renderToString(<RootPage route={route('piel', '2-ledaber')} initial={old as RootView} />);
+    expect(html).not.toContain('root-words-title');
+    expect(html).toContain(dvr.verbs.find((v) => v.slug === '2-ledaber')!.lemma);
+  });
+
+  it('renders nothing for a root without words', () => {
+    expect(renderToString(<RootWords words={[]} />)).toBe('');
   });
 });

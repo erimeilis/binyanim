@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fetchRoot } from '../../src/client/api';
 import type { RootView } from '../../src/shared/types';
 
-const root: RootView = { key: 'דבר', root: 'ד־ב־ר', radicals: ['ד', 'ב', 'ר'], notes: [], verbs: [] };
+const root: RootView = { key: 'דבר', root: 'ד־ב־ר', radicals: ['ד', 'ב', 'ר'], notes: [], verbs: [], words: [] };
 const g = globalThis as unknown as { window?: { __ROOT__?: RootView }; fetch: typeof fetch };
 const realFetch = g.fetch;
 

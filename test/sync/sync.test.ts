@@ -7,24 +7,37 @@ import { parsePealimPage } from '../../scripts/sync/pealim-page';
 import { parseArgs, runSync, wantsHelp, type SyncDeps, type SyncOptions } from '../../scripts/sync/sync';
 import { getRoot } from '../../src/worker/queries';
 import { d1 } from '../helpers/d1';
+import { migrate } from '../helpers/migrate';
 
 const entries: any[] = JSON.parse(readFileSync('test/fixtures/entries.json', 'utf8'));
 const fixture = (slug: string) => readFileSync(`test/fixtures/${slug}.html`, 'utf8');
-const slugOf = (url: string) => entries.find((x) => url.includes(x.slug))!.slug as string;
+const words: any[] = JSON.parse(readFileSync('test/fixtures/word-entries.json', 'utf8'));
+/** The fixture page of a fetched url: a verb page, or a word page (word-<slug>.html). */
+const pageOf = (url: string): string => {
+  const verb = entries.find((x) => url.includes(x.slug));
+  if (verb) return fixture(verb.slug);
+  return fixture(`word-${words.find((w) => url.includes(w.slug))!.slug}`);
+};
 const httpError = (status: number) => Object.assign(new Error(`status ${status}`), { status });
 
 interface Setup { db: Database.Database; deps: SyncDeps; fetched: string[]; pealimSql: string[]; sleeps: number[]; files: string[]; failFile: { at: number | null } }
 
-function setup(opts: { fetchPage?: (url: string, n: number) => Promise<string>; entries?: any[] } = {}): Setup {
+function setup(opts: { fetchPage?: (url: string, n: number) => Promise<string>; entries?: any[]; words?: any[] } = {}): Setup {
   const rows = opts.entries ?? entries;
+  const wordRows = opts.words ?? words;
   const db = new Database(':memory:');
-  db.exec(readFileSync('migrations/0001_init.sql', 'utf8'));
+  migrate(db);
   const pealimSql: string[] = [];
   const pealim: D1Exec = {
     async query<T>(_db: string, sql: string) {
       pealimSql.push(sql);
       const m = sql.match(/LIMIT (\d+) OFFSET (\d+)/);
       const [limit, offset] = [Number(m![1]), Number(m![2])];
+      if (sql.includes('is_verb = 0')) {
+        return wordRows.slice(offset, offset + limit).map((w) => ({
+          slug: w.slug, root: w.root, lemma: w.lemma, translation: w.translation, source_url: w.sourceUrl, kind: w.kind,
+        })) as T[];
+      }
       return rows.slice(offset, offset + limit).map((e) => ({
         slug: e.slug, root: e.root, translation: e.translation, source_url: e.sourceUrl, data: JSON.stringify(e.data),
       })) as T[];
@@ -50,7 +63,7 @@ function setup(opts: { fetchPage?: (url: string, n: number) => Promise<string>; 
     pealim, binyanim,
     async fetchPage(url) {
       fetched.push(url);
-      return opts.fetchPage ? opts.fetchPage(url, fetched.length) : fixture(slugOf(url));
+      return opts.fetchPage ? opts.fetchPage(url, fetched.length) : pageOf(url);
     },
     async sleep(ms) { sleeps.push(ms); },
     now: () => 1_700_000_000_000,
@@ -67,7 +80,9 @@ describe('runSync', () => {
     const { db, deps, fetched } = setup();
     const { report, version } = await runSync(deps, opts);
     expect(version).toBe(1);
-    expect(fetched).toHaveLength(entries.length);
+    // Every verb page, then the one fixture word whose root is on the site (דבר).
+    expect(fetched).toHaveLength(entries.length + 1);
+    expect(fetched.at(-1)).toContain('6000-dibur');
     const root = await getRoot(d1(db), 'דבר');
     expect(root!.verbs.length).toBeGreaterThan(0);
     expect(report).toContain('piel');
@@ -101,8 +116,8 @@ describe('runSync', () => {
     ];
     const { deps } = setup({
       fetchPage: async (url) => {
-        const html = fixture(slugOf(url));
-        return slugOf(url) === '1876-lakum' ? html.replace(middle, middle + models.map((t) => `<p>${t}</p>`).join('')) : html;
+        const html = pageOf(url);
+        return url.includes('1876-lakum') ? html.replace(middle, middle + models.map((t) => `<p>${t}</p>`).join('')) : html;
       },
     });
     const { report } = await runSync(deps, opts);
@@ -124,7 +139,7 @@ describe('runSync', () => {
   });
 
   it('a fetch failure keeps the active version and the pages fetched so far', async () => {
-    const { db, deps } = setup({ fetchPage: async (url, n) => { if (n === 5) throw new Error('network down'); return fixture(slugOf(url)); } });
+    const { db, deps } = setup({ fetchPage: async (url, n) => { if (n === 5) throw new Error('network down'); return pageOf(url); } });
     await expect(runSync(deps, opts)).rejects.toThrow('network down');
     expect(active(db)).toBeUndefined();
     expect(count(db, 'SELECT COUNT(*) c FROM pealim_pages')).toBe(4);
@@ -146,9 +161,73 @@ describe('runSync', () => {
     expect(readFileSync(s.files[before + 1], 'utf8')).not.toContain('active_version');
   });
 
+  it('fetches the word pages of the site\'s roots once, stores the words and caches the pages', async () => {
+    const { db, deps, fetched } = setup();
+    const { report } = await runSync(deps, opts);
+    const wordUrls = fetched.filter((u) => words.some((w) => u.includes(w.slug)));
+    expect(wordUrls).toEqual(['https://www.pealim.com/dict/6000-dibur/']);
+    const rows = db.prepare('SELECT slug, pos, gender, pattern, pattern_key FROM words WHERE version = 1').all();
+    expect(rows).toEqual([{ slug: '6000-dibur', pos: 'noun', gender: 'masculine', pattern: 'kittul', pattern_key: 'qittul' }]);
+    expect(count(db, 'SELECT COUNT(*) AS c FROM pealim_word_pages')).toBe(1);
+    expect(report).toContain('words 1 (1 with a part of speech); word pages fetched 1, cached 0');
+    const second = await runSync({ ...deps, fetchPage: async (u) => { throw new Error(`refetched ${u}`); } }, opts);
+    expect(second.report).toContain('word pages fetched 0, cached 1');
+  });
+
+  it('keeps a word whose page is 404, without its page details or link', async () => {
+    const { db, deps } = setup({ fetchPage: async (url) => { if (url.includes('6000-dibur')) throw httpError(404); return pageOf(url); } });
+    await runSync(deps, opts);
+    expect(db.prepare("SELECT slug, pos, pattern, page_missing FROM words WHERE version = 1").all()).toEqual([{ slug: '6000-dibur', pos: null, pattern: null, page_missing: 1 }]);
+  });
+
+  it('caches a 410 word page for good, keeps the word without its link and never asks for it again', async () => {
+    const { db, deps, fetched } = setup({ fetchPage: async (url) => { if (url.includes('6000-dibur')) throw httpError(410); return pageOf(url); } });
+    await runSync(deps, opts);
+    expect(db.prepare("SELECT missing_status, pos FROM pealim_word_pages WHERE slug = '6000-dibur'").get()).toEqual({ missing_status: 410, pos: null });
+    expect(count(db, "SELECT COUNT(*) c FROM words WHERE slug = '6000-dibur' AND page_missing = 1")).toBe(1);
+    expect((await getRoot(d1(db), 'דבר'))!.words[0].sourceUrl).toBeNull();
+    const before = fetched.length;
+    await runSync(deps, opts);
+    expect(fetched.slice(before)).toEqual([]);
+  });
+
+  it('skips a cached 404 word page for 30 days, then asks for it again', async () => {
+    const { deps, fetched } = setup({ fetchPage: async (url) => { if (url.includes('6000-dibur')) throw httpError(404); return pageOf(url); } });
+    await runSync(deps, opts);
+    const dibur = () => fetched.filter((u) => u.includes('6000-dibur')).length;
+    expect(dibur()).toBe(1);
+    await runSync({ ...deps, now: () => 1_700_000_000_000 + 29 * 86_400_000 }, opts);
+    expect(dibur()).toBe(1);
+    await runSync({ ...deps, now: () => 1_700_000_000_000 + 31 * 86_400_000 }, opts);
+    expect(dibur()).toBe(2);
+  });
+
+  it('fetches again a word page that was read as nothing', async () => {
+    const { db, deps, fetched } = setup();
+    db.prepare("INSERT INTO pealim_word_pages (slug, pos, gender, pattern, pattern_key, fetched_at) VALUES ('6000-dibur', NULL, NULL, NULL, NULL, 1)").run();
+    await runSync(deps, opts);
+    expect(fetched).toContain('https://www.pealim.com/dict/6000-dibur/');
+    expect(db.prepare("SELECT pos FROM pealim_word_pages WHERE slug = '6000-dibur'").get()).toEqual({ pos: 'noun' });
+  });
+
+  it('retries a page cache write that fails once, and keeps going', async () => {
+    const { db, deps, sleeps } = setup({ words: [] });
+    const real = deps.binyanim.query.bind(deps.binyanim);
+    let failed = false;
+    deps.binyanim.query = (async (name: string, sql: string) => {
+      if (!failed && sql.startsWith('INSERT OR REPLACE INTO pealim_pages')) { failed = true; throw new Error('fetch failed'); }
+      return real(name, sql);
+    }) as typeof deps.binyanim.query;
+    const { version } = await runSync(deps, { ...opts, limit: 1 });
+    expect(version).toBe(1);
+    expect(sleeps).toEqual([5000]);
+    expect(count(db, 'SELECT COUNT(*) c FROM pealim_pages')).toBe(1);
+  });
+
   it('retries 429 with backoff, then succeeds', async () => {
     const { deps, fetched, sleeps } = setup({
-      fetchPage: async (url, n) => { if (n <= 2) throw httpError(429); return fixture(slugOf(url)); },
+      fetchPage: async (url, n) => { if (n <= 2) throw httpError(429); return pageOf(url); },
+      words: [],
     });
     await runSync(deps, { ...opts, limit: 1 });
     expect(fetched).toHaveLength(3);
@@ -164,7 +243,7 @@ describe('runSync', () => {
 
   it('skips a verb whose page is 404 without caching it', async () => {
     const gone = entries[0].slug;
-    const { db, deps } = setup({ fetchPage: async (url) => { if (url.includes(gone)) throw httpError(404); return fixture(slugOf(url)); } });
+    const { db, deps } = setup({ fetchPage: async (url) => { if (url.includes(gone)) throw httpError(404); return pageOf(url); } });
     const { report, version } = await runSync(deps, opts);
     expect(version).toBe(1);
     expect(report).toContain(`skipped ${gone}: page 404`);
@@ -179,7 +258,7 @@ describe('runSync', () => {
 
   it('skips an entry whose source url is not on pealim.com', async () => {
     const bad = entries.map((e, i) => (i === 0 ? { ...e, sourceUrl: 'https://evil.example/dict/x/' } : e));
-    const { deps, fetched } = setup({ entries: bad });
+    const { deps, fetched } = setup({ entries: bad, words: [] });
     const { report } = await runSync(deps, opts);
     expect(fetched).toHaveLength(entries.length - 1);
     expect(report).toContain(`skipped ${entries[0].slug}: source url is not`);
@@ -199,10 +278,30 @@ describe('runSync', () => {
     expect(report).toContain('dry run: nothing written');
     expect(active(db)).toBeUndefined();
     expect(count(db, 'SELECT COUNT(*) c FROM roots')).toBe(0);
+    expect(count(db, 'SELECT COUNT(*) c FROM pealim_pages')).toBe(0);
+    expect(count(db, 'SELECT COUNT(*) c FROM pealim_word_pages')).toBe(0);
+  });
+
+  it('reads no entry with conjugations as a word (a passive-only verb)', async () => {
+    const { deps, pealimSql } = setup();
+    await runSync(deps, opts);
+    const wordSql = pealimSql.filter((q) => q.includes('is_verb = 0'));
+    expect(wordSql.length).toBeGreaterThan(0);
+    expect(wordSql.every((q) => q.includes("json_extract(data, '$.voices') IS NULL"))).toBe(true);
+  });
+
+  it('--limit fetches only the word pages of its own roots, matched by normalized root', async () => {
+    // The word spells its root with hyphens, the verb with maqafs; both have the root key דבר.
+    const verb = entries.find((e) => e.slug === '2-ledaber')!;
+    const spelled = { ...words.find((w) => w.slug === '6000-dibur')!, root: 'ד-ב-ר' };
+    const other = words.find((w) => w.slug === '2832-sviva')!;
+    const { deps, fetched } = setup({ entries: [verb], words: [spelled, other] });
+    await runSync(deps, { ...opts, limit: 1 });
+    expect(fetched.filter((u) => words.some((w) => u.includes(w.slug)))).toEqual(['https://www.pealim.com/dict/6000-dibur/']);
   });
 
   it('--limit reads fewer entries', async () => {
-    const { deps, fetched } = setup();
+    const { deps, fetched } = setup({ words: [] });
     await runSync(deps, { ...opts, limit: 2 });
     expect(fetched).toHaveLength(2);
   });

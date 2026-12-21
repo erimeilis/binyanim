@@ -10,6 +10,7 @@ import { injectRoot } from '../../src/worker/shell';
 import { d1 } from '../helpers/d1';
 import { PASSIVE_TRANSLATIONS } from '../../content/passive-translations';
 import { THEME_COLOR } from '../../src/client/theme';
+import { migrate } from '../helpers/migrate';
 
 const shell =
   '<html><head><title>Binyanim</title></head><body><div id="root"></div><script type="module" src="/a.js"></script></body></html>';
@@ -26,7 +27,7 @@ const okShell = () => new Response(shell, { headers: { 'content-type': 'text/htm
 
 beforeAll(async () => {
   const db = new Database(':memory:');
-  db.exec(readFileSync('migrations/0001_init.sql', 'utf8'));
+  migrate(db);
   for (const f of emitDataSql(result, 1, 500)) db.exec(f);
   db.exec(emitSwapSql(1));
   env = { DB: d1(db), ASSETS: assets(okShell) };

@@ -20,7 +20,21 @@ export interface VerbView {
   sourceUrl: string;
   forms: FormView[];
 }
-export interface RootView { key: string; root: string; radicals: string[]; notes: RootNote[]; verbs: VerbView[] }
+/** A non-verb word with the root (noun, adjective, adverb, …), as its Pealim page describes it. */
+export interface WordView {
+  slug: string;
+  lemma: string;
+  translation: string | null;
+  /** "noun", "adjective", "preposition", … ; null when unknown. */
+  pos: string | null;
+  gender: 'masculine' | 'feminine' | null;
+  /** The noun pattern as Pealim names it ("kittul") and its key ("qittul"). */
+  pattern: string | null;
+  patternKey: string | null;
+  /** The word's Pealim page; null when that page answered 404/410 at the last sync. */
+  sourceUrl: string | null;
+}
+export interface RootView { key: string; root: string; radicals: string[]; notes: RootNote[]; verbs: VerbView[]; words: WordView[] }
 /** One root in a letter's list; `meaning` is the meaning of its most basic active verb (Pa'al first). */
 export interface RootListItem { key: string; root: string; binyanCount: number; meaning: string | null }
 /** How many roots the site has, and how many of them are productive (see shared/productive). */
