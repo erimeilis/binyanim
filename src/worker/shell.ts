@@ -37,7 +37,7 @@ const insertAt = (html: string, index: number, text: string): string => html.sli
  */
 export function injectRoot(shellHtml: string, root: RootView | null, pageUrl: string): string {
   if (!root) return shellHtml;
-  const title = `${root.root} — one root, seven binyanim · Binyanim`;
+  const title = `${root.root} — one root, seven binyanim · Binyanimator`;
   const description = esc(describe(root));
   let html = shellHtml.replace(/<title>[\s\S]*?<\/title>/, () => `<title>${esc(title)}</title>`);
 

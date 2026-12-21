@@ -12,7 +12,7 @@ export default function Home({ navigate, onResults, onDone }: {
   onDone?: (hadFocus: boolean, leftPage: boolean) => void;
 }) {
   useEffect(() => {
-    document.title = 'Binyanim — home';
+    document.title = 'Binyanimator — home';
   }, []);
   return (
     <div className="space-y-8">

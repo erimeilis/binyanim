@@ -76,7 +76,7 @@ export default function RootPage({ route, initial, navigate }: {
 
   const title = current === null ? 'root not found' : current && current !== 'error' ? current.root : route.key;
   useEffect(() => {
-    document.title = `Binyanim — ${title}`;
+    document.title = `Binyanimator — ${title}`;
   }, [title]);
 
   // Scroll the forms into view after a verb is picked on a narrow screen (they open below the menorah).

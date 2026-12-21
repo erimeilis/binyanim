@@ -21,7 +21,7 @@ export default function SearchResults({ q, navigate, initialHits, onResults, onD
   const [error, setError] = useState(false);
 
   useEffect(() => {
-    document.title = `Binyanim — search ${q}`;
+    document.title = `Binyanimator — search ${q}`;
   }, [q]);
 
   useEffect(() => {

@@ -15,7 +15,7 @@ export default function Logo() {
         />
       </svg>
       {/* Below 400px only the mark shows; the name stays for screen readers. */}
-      <span className="sr-only text-lg font-semibold tracking-tight min-[400px]:not-sr-only">Binyanim</span>
+      <span className="sr-only text-lg font-semibold tracking-tight min-[400px]:not-sr-only">Binyanimator</span>
     </>
   );
 }

@@ -33,7 +33,7 @@ export default function RootsBrowser({ letter, navigate }: { letter: string | nu
   const error = letter !== null && failed === letter;
 
   useEffect(() => {
-    document.title = letter ? `Binyanim — roots ${letter}` : 'Binyanim — roots';
+    document.title = letter ? `Binyanimator — roots ${letter}` : 'Binyanimator — roots';
   }, [letter]);
 
   useEffect(() => {

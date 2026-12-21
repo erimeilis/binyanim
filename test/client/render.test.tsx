@@ -82,7 +82,7 @@ describe('render', () => {
     try {
       const html = renderToString(<App />);
       const header = /<header[^>]*>(.*?)<\/header>/s.exec(html)![1];
-      expect(header).toMatch(/<a[^>]*href="\/"[^>]*><svg[^>]*>.*?<\/svg><span[^>]*>Binyanim<\/span><\/a>/s);
+      expect(header).toMatch(/<a[^>]*href="\/"[^>]*><svg[^>]*>.*?<\/svg><span[^>]*>Binyanimator<\/span><\/a>/s);
       // "Browse roots", shortened to "Roots" under 400px by hiding "Browse ".
       expect(header).toMatch(/<nav[^>]*>.*?<a[^>]*href="\/roots"[^>]*><span><span class="hidden min-\[400px\]:inline">Browse <\/span><span[^>]*>roots<\/span><\/span><\/a>/s);
       if (pathname === '/') {

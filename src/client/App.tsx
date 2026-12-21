@@ -88,7 +88,7 @@ export default function App() {
     return () => wide.removeEventListener('change', end);
   }, []);
   useEffect(() => {
-    if (route.name === 'notFound') document.title = 'Binyanim — page not found';
+    if (route.name === 'notFound') document.title = 'Binyanimator — page not found';
   }, [route]);
   return (
     <div className="min-h-screen">

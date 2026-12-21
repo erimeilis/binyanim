@@ -13,7 +13,7 @@ import { THEME_COLOR } from '../../src/client/theme';
 import { migrate } from '../helpers/migrate';
 
 const shell =
-  '<html><head><title>Binyanim</title></head><body><div id="root"></div><script type="module" src="/a.js"></script></body></html>';
+  '<html><head><title>Binyanimator</title></head><body><div id="root"></div><script type="module" src="/a.js"></script></body></html>';
 
 const entries: PealimEntry[] = JSON.parse(readFileSync('test/fixtures/entries.json', 'utf8'));
 const pages = new Map(entries.map((e) => [e.slug, parsePealimPage(readFileSync(`test/fixtures/${e.slug}.html`, 'utf8'))]));
@@ -54,7 +54,7 @@ describe('injectRoot', () => {
 
   it('sets title, preview tags and inlines the data before the first body script', () => {
     const html = injectRoot(shell, dvr, 'https://x/r/דבר');
-    expect(html).toContain('<title>ד־ב־ר — one root, seven binyanim · Binyanim</title>');
+    expect(html).toContain('<title>ד־ב־ר — one root, seven binyanim · Binyanimator</title>');
     expect(html).toContain('property="og:description"');
     expect(html).toContain('property="og:title"');
     expect(html).toContain('property="og:url" content="https://x/r/דבר"');
