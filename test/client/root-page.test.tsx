@@ -10,7 +10,7 @@ import BreakdownView from '../../src/client/components/BreakdownView';
 import Menorah from '../../src/client/components/Menorah';
 import { parseSlotPerson } from '../../src/client/components/PersonIcon';
 import RootNotes from '../../src/client/components/RootNotes';
-import RootWords, { groupWords } from '../../src/client/components/RootWords';
+import RootWords, { groupWords, toneOf } from '../../src/client/components/RootWords';
 import { autoRoute } from '../../src/client/components/SearchBox';
 import VerbForms, { tabFollowing } from '../../src/client/components/VerbForms';
 import { slotPattern } from '../../src/client/patternSlots';
@@ -620,6 +620,15 @@ describe('RootWords', () => {
     const html = renderToString(<RootPage route={route('piel', '2-ledaber')} initial={old as RootView} />);
     expect(html).not.toContain('root-words-title');
     expect(html).toContain(dvr.verbs.find((v) => v.slug === '2-ledaber')!.lemma);
+  });
+
+  it('tints each part of speech its own way, and unknown ones in grey', () => {
+    const parts = ['noun', 'adjective', 'adverb', 'preposition', 'pronoun', 'conjunction', 'cardinal numeral', 'interjection'];
+    expect(new Set(parts.map((p) => toneOf(p).card)).size).toBe(parts.length);
+    expect(toneOf(null)).toEqual(toneOf('particle'));
+    const html = renderToString(<RootWords words={[word('n', 'noun'), word('a', 'adjective')]} />);
+    expect(html).toContain('bg-sky-50');
+    expect(html).toContain('bg-emerald-50');
   });
 
   it('renders nothing for a root without words', () => {
