@@ -5,21 +5,22 @@ import type { WordView } from '../../shared/types';
 const GENDER = { masculine: 'm.', feminine: 'f.' } as const;
 
 /**
- * Each part of speech's tint: its heading, and its cards' background and edge. Hues stay clear of the gender
- * colours (indigo, rose); the full class names are written out so Tailwind keeps them.
+ * Each part of speech's tint: its heading, and a light wash on its cards. The common ones sit far apart on the colour
+ * wheel (blue nouns, amber adjectives, green adverbs, fuchsia prepositions) and clear of the gender colours' indigo
+ * and rose; the full class names are written out so Tailwind keeps them.
  */
 const TONE: Record<string, { heading: string; card: string }> = {
-  noun: { heading: 'text-sky-700 dark:text-sky-300', card: 'border-sky-400 bg-sky-50 dark:border-sky-500 dark:bg-sky-950/50' },
-  adjective: { heading: 'text-emerald-700 dark:text-emerald-300', card: 'border-emerald-400 bg-emerald-50 dark:border-emerald-500 dark:bg-emerald-950/50' },
-  adverb: { heading: 'text-amber-700 dark:text-amber-300', card: 'border-amber-400 bg-amber-50 dark:border-amber-500 dark:bg-amber-950/50' },
-  preposition: { heading: 'text-violet-700 dark:text-violet-300', card: 'border-violet-400 bg-violet-50 dark:border-violet-500 dark:bg-violet-950/50' },
-  pronoun: { heading: 'text-cyan-700 dark:text-cyan-300', card: 'border-cyan-400 bg-cyan-50 dark:border-cyan-500 dark:bg-cyan-950/50' },
-  conjunction: { heading: 'text-lime-700 dark:text-lime-300', card: 'border-lime-400 bg-lime-50 dark:border-lime-500 dark:bg-lime-950/50' },
-  'cardinal numeral': { heading: 'text-orange-700 dark:text-orange-300', card: 'border-orange-400 bg-orange-50 dark:border-orange-500 dark:bg-orange-950/50' },
-  'ordinal numeral': { heading: 'text-orange-700 dark:text-orange-300', card: 'border-orange-400 bg-orange-50 dark:border-orange-500 dark:bg-orange-950/50' },
-  interjection: { heading: 'text-fuchsia-700 dark:text-fuchsia-300', card: 'border-fuchsia-400 bg-fuchsia-50 dark:border-fuchsia-500 dark:bg-fuchsia-950/50' },
+  noun: { heading: 'text-blue-700 dark:text-blue-300', card: 'bg-blue-100 dark:bg-blue-400/[0.12]' },
+  adjective: { heading: 'text-amber-700 dark:text-amber-300', card: 'bg-amber-100 dark:bg-amber-400/[0.12]' },
+  adverb: { heading: 'text-emerald-700 dark:text-emerald-300', card: 'bg-emerald-100 dark:bg-emerald-400/[0.12]' },
+  preposition: { heading: 'text-fuchsia-700 dark:text-fuchsia-300', card: 'bg-fuchsia-100 dark:bg-fuchsia-400/[0.12]' },
+  conjunction: { heading: 'text-cyan-700 dark:text-cyan-300', card: 'bg-cyan-100 dark:bg-cyan-400/[0.12]' },
+  'cardinal numeral': { heading: 'text-orange-700 dark:text-orange-300', card: 'bg-orange-100 dark:bg-orange-400/[0.12]' },
+  'ordinal numeral': { heading: 'text-orange-700 dark:text-orange-300', card: 'bg-orange-100 dark:bg-orange-400/[0.12]' },
+  pronoun: { heading: 'text-violet-700 dark:text-violet-300', card: 'bg-violet-100 dark:bg-violet-400/[0.12]' },
+  interjection: { heading: 'text-lime-700 dark:text-lime-300', card: 'bg-lime-100 dark:bg-lime-400/[0.12]' },
 };
-const OTHER_TONE = { heading: 'text-stone-600 dark:text-stone-300', card: 'border-stone-300 bg-stone-100 dark:border-stone-600 dark:bg-stone-800/80' };
+const OTHER_TONE = { heading: 'text-stone-600 dark:text-stone-300', card: 'bg-stone-100 dark:bg-stone-800/80' };
 export const toneOf = (pos: string | null) => (pos !== null && TONE[pos]) || OTHER_TONE;
 
 /** The words grouped under their part of speech, in PART_OF_SPEECH order; any other or unknown one goes last (pos null). */
@@ -59,7 +60,7 @@ export default function RootWords({ words }: { words: readonly WordView[] }) {
             {g.words.map((w) => {
               const note = patternNote(w);
               return (
-                <li key={w.slug} className={`rounded-xl border-l-4 px-3 py-2 ${toneOf(g.pos).card}`}>
+                <li key={w.slug} className={`rounded-xl px-3 py-2 ${toneOf(g.pos).card}`}>
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="text-2xl" dir="rtl" lang="he">
                       {w.lemma}

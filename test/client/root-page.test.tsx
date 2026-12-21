@@ -627,8 +627,8 @@ describe('RootWords', () => {
     expect(new Set(parts.map((p) => toneOf(p).card)).size).toBe(parts.length);
     expect(toneOf(null)).toEqual(toneOf('particle'));
     const html = renderToString(<RootWords words={[word('n', 'noun'), word('a', 'adjective')]} />);
-    expect(html).toContain('bg-sky-50');
-    expect(html).toContain('bg-emerald-50');
+    expect(html).toContain('bg-blue-100');
+    expect(html).toContain('bg-amber-100');
   });
 
   it('renders nothing for a root without words', () => {
