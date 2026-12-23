@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import Footer from './components/Footer';
+import LangSwitch from './components/LangSwitch';
 import Link from './components/Link';
 import Logo from './components/Logo';
 import SearchBox from './components/SearchBox';
@@ -9,17 +10,31 @@ import Home from './pages/Home';
 import RootPage from './pages/RootPage';
 import RootsBrowser from './pages/RootsBrowser';
 import SearchResults from './pages/SearchResults';
-import { pageKey, useRoute } from './router';
+import type { Lang } from '../shared/lang';
+import { LangProvider, useText } from './lang';
+import { pageKey, useRoute, type Routing } from './router';
 import type { SearchHit } from '../shared/types';
 
 /** Tailwind's sm breakpoint (40rem): from here the header search is inline, below it a phone overlay. */
 const SM_UP = '(min-width: 40rem)';
 
 export default function App() {
-  const [route, navigate] = useRoute();
+  const routing = useRoute();
+  return (
+    <LangProvider lang={routing.lang}>
+      <Site {...routing} />
+    </LangProvider>
+  );
+}
+
+function Site({ route, lang, navigate, switchLang }: Routing) {
+  const text = useText();
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
   const [initialRoot] = useState(() => window.__ROOT__);
-  const [primed, setPrimed] = useState<{ q: string; hits: SearchHit[] } | null>(null);
-  const onResults = (q: string, hits: SearchHit[]) => setPrimed({ q, hits });
+  const [primed, setPrimed] = useState<{ q: string; hits: SearchHit[]; lang: Lang } | null>(null);
+  const onResults = (q: string, hits: SearchHit[], hitsLang: Lang) => setPrimed({ q, hits, lang: hitsLang });
   // The page the phone search overlay was opened on: leaving that page closes it.
   const [searchOpenOn, setSearchOpenOn] = useState<string | null>(null);
   const page = pageKey(route);
@@ -88,12 +103,12 @@ export default function App() {
     return () => wide.removeEventListener('change', end);
   }, []);
   useEffect(() => {
-    if (route.name === 'notFound') document.title = 'Binyanimator — page not found';
-  }, [route]);
+    if (route.name === 'notFound') document.title = text.title.notFound;
+  }, [route, text]);
   return (
     <div className="min-h-screen">
       {/* One row at every width, so its height is fixed (the scroll offset in styles.css matches it) and the
-          DOM order — logo, search, Browse roots, theme — is also the visual order for keyboard focus. */}
+          DOM order — logo, search, Browse roots, language, theme — is also the visual order for keyboard focus. */}
       <header className="sticky top-0 z-20 border-b border-stone-200 bg-white/95 backdrop-blur dark:border-stone-800 dark:bg-stone-950/95">
         <div className="relative mx-auto flex h-15 max-w-6xl items-center gap-2 px-4 sm:gap-5 sm:px-6 lg:px-8">
           <div inert={searchOpen} className="shrink-0">
@@ -114,7 +129,7 @@ export default function App() {
                   ref={searchTrigger}
                   inert={searchOpen}
                   type="button"
-                  aria-label="Search"
+                  aria-label={text.search.label}
                   aria-expanded={searchOpen}
                   onClick={() => {
                     // Reveal and focus within the tap itself: iOS Safari opens the keyboard only for focus inside the gesture.
@@ -144,7 +159,7 @@ export default function App() {
                   />
                   <button
                     type="button"
-                    aria-label="Close search"
+                    aria-label={text.search.close}
                     onClick={closeSearch}
                     className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-stone-700 hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-sky-700 sm:hidden dark:text-stone-200 dark:hover:bg-stone-800 dark:focus-visible:outline-sky-300"
                   >
@@ -158,20 +173,21 @@ export default function App() {
           </div>
           {/* Covered by the phone search overlay: out of reach until it closes. */}
           <div inert={searchOpen} className="flex shrink-0 items-center gap-1 sm:gap-3">
-            <nav aria-label="Primary">
+            <nav aria-label={text.nav.primary}>
               <Link
                 to={{ name: 'roots', letter: null }}
                 navigate={navigate}
                 current={route.name === 'roots'}
                 className="inline-flex min-h-11 items-center whitespace-nowrap rounded-md px-2 text-sm font-medium text-stone-700 hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-sky-700 aria-current:bg-stone-100 dark:text-stone-200 dark:hover:bg-stone-800 dark:focus-visible:outline-sky-300 dark:aria-current:bg-stone-800"
               >
-                {/* One inline run, so the space after "Browse" stays; under 400px it reads "Roots". */}
+                {/* One inline run, so the space after "Browse" stays; under 480px it reads "Roots". */}
                 <span>
-                  <span className="hidden min-[400px]:inline">Browse </span>
-                  <span className="capitalize min-[400px]:normal-case">roots</span>
+                  <span className="hidden min-[480px]:inline">{`${text.nav.browse} `}</span>
+                  <span className="capitalize min-[480px]:normal-case">{text.nav.browseNoun}</span>
                 </span>
               </Link>
             </nav>
+            <LangSwitch onSwitch={switchLang} />
             <ThemeSwitch />
           </div>
         </div>
@@ -183,7 +199,7 @@ export default function App() {
           {route.name === 'search' && <SearchResults
               q={route.q}
               navigate={navigate}
-              initialHits={primed?.q === route.q ? primed.hits : undefined}
+              initialHits={primed?.q === route.q && primed.lang === lang ? primed.hits : undefined}
               onResults={onResults}
               onDone={searchDone}
             />}
@@ -196,9 +212,9 @@ export default function App() {
           )}
           {route.name === 'notFound' && (
             <div className="space-y-2">
-              <h1 className="text-2xl font-bold">Page not found</h1>
+              <h1 className="text-2xl font-bold">{text.notFound.heading}</h1>
               <Link to={{ name: 'home' }} navigate={navigate} className="underline">
-                Back to the home page
+                {text.notFound.back}
               </Link>
             </div>
           )}

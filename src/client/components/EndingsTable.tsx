@@ -1,26 +1,28 @@
 import { useState } from 'react';
 import { ENDINGS, SLOTS } from '../../../content/endings';
 import type { Tense } from '../../shared/types';
+import { useText } from '../lang';
 import TenseTabs, { PersonLabel, TENSES, tenseOf } from './TenseTabs';
 
 const show = (xs: string[]) => xs.filter((x) => x !== '').join(' / ') || '—';
 
 /** The prefix and suffix each slot adds around the binyan's template, one tense tab at a time. */
 export default function EndingsTable() {
+  const text = useText().endings;
   const [active, setActive] = useState<Tense>('present');
   return (
     <section aria-labelledby="endings-title" className="space-y-2 text-sm">
       <h2 id="endings-title" className="font-semibold">
-        Endings by tense and person
+        {text.heading}
       </h2>
-      <TenseTabs tenses={TENSES.map((t) => t.id)} active={active} onChoose={setActive}>
+      <TenseTabs tenses={[...TENSES]} active={active} onChoose={setActive}>
         {(tense) => (
           <table className="w-full border-collapse">
             <thead>
               <tr className="border-b border-stone-300 text-left dark:border-stone-600">
-                <th className="py-1 pr-2 font-medium">Person</th>
-                <th className="px-2 font-medium">Prefix</th>
-                <th className="px-2 font-medium">Suffix</th>
+                <th className="py-1 pr-2 font-medium">{text.person}</th>
+                <th className="px-2 font-medium">{text.prefix}</th>
+                <th className="px-2 font-medium">{text.suffix}</th>
               </tr>
             </thead>
             <tbody>

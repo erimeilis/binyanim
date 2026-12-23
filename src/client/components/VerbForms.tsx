@@ -1,9 +1,9 @@
 import { Fragment, useState } from 'react';
-import { BINYANIM } from '../../../content/binyanim';
 import { SLOTS } from '../../../content/endings';
 import { plain } from '../../shared/hebrew';
 import type { FormSlot, RootNote, Tense, VerbView } from '../../shared/types';
-import { verbMeaning } from '../../shared/verbMeaning';
+import VerbMeaning from './VerbMeaning';
+import { useText } from '../lang';
 import BreakdownView from './BreakdownView';
 import FormText from './FormText';
 import TenseTabs, { PersonLabel, TENSES, tenseOf } from './TenseTabs';
@@ -35,11 +35,11 @@ export default function VerbForms({ verb, selected, onFormTap, onFormClose, note
   notes: RootNote[];
   radicals?: string[];
 }) {
-  const info = BINYANIM.find((b) => b.id === verb.binyan)!;
+  const text = useText();
   const forms = [...verb.forms].sort((a, b) => (SLOT_ORDER.get(a.slot) ?? 99) - (SLOT_ORDER.get(b.slot) ?? 99));
   const tenses = TENSES.map((tense) => ({
-    ...tense,
-    rows: forms.filter((f) => tenseOf(f.slot) === tense.id),
+    id: tense,
+    rows: forms.filter((f) => tenseOf(f.slot) === tense),
   })).filter((tense) => tense.rows.length > 0);
   const [tab, setTab] = useState<TabState>(() => tabFollowing(null, selected, verb.id));
   const current = tabFollowing(tab, selected, verb.id);
@@ -53,22 +53,24 @@ export default function VerbForms({ verb, selected, onFormTap, onFormClose, note
   };
 
   return (
-    <section aria-label={`Forms of ${verb.lemma}`} className="space-y-4">
+    <section aria-label={text.verb.formsOf(verb.lemma)} className="space-y-4">
       <header className="space-y-1">
         <h2 className="flex flex-wrap items-baseline gap-x-3">
           <span className="text-3xl" dir="rtl" lang="he">
             {verb.lemma}
           </span>
-          <span className="text-lg font-semibold">{info.name}</span>
+          <span className="text-lg font-semibold">{text.binyan[verb.binyan].name}</span>
         </h2>
-        <p>{verbMeaning(verb)}</p>
+        <p>
+          <VerbMeaning verb={verb} />
+        </p>
         <p className="text-sm">
           <a href={verb.sourceUrl} target="_blank" rel="noopener" className="underline">
-            Source: Pealim
+            {text.verb.source}
           </a>
         </p>
       </header>
-      <p className="text-sm text-stone-600 dark:text-stone-300">Tap a form to see how it is built.</p>
+      <p className="text-sm text-stone-600 dark:text-stone-300">{text.verb.tapForm}</p>
       {active && (
         <TenseTabs tenses={tenses.map((t) => t.id)} active={active.id} onChoose={choose}>
           {() => (
@@ -97,7 +99,7 @@ export default function VerbForms({ verb, selected, onFormTap, onFormClose, note
                               </span>
                             )}
                             {f.breakdown && f.breakdown.changes.length > 0 && (
-                              <span className="text-xs text-amber-800 dark:text-amber-300">root letter changes</span>
+                              <span className="text-xs text-amber-800 dark:text-amber-300">{text.verb.changes}</span>
                             )}
                           </button>
                         </td>

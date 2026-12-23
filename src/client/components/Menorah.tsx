@@ -3,10 +3,10 @@ import { BINYANIM } from '../../../content/binyanim';
 import type { Binyan, RootView, VerbView } from '../../shared/types';
 import { slotPattern } from '../patternSlots';
 import { RADICAL_TEXT } from '../radicalColors';
-import { verbMeaning } from '../../shared/verbMeaning';
+import VerbMeaning from './VerbMeaning';
+import { useText } from '../lang';
 import Link from './Link';
 import { menorahLayout, type ArmLayout } from './menorahLayout';
-import { listMeaning } from '../../shared/listMeaning';
 
 /*
  * The menorah lies on its side: a base bar at the left, Hitpa'el as the straight middle bar,
@@ -65,6 +65,7 @@ function Drawing({ empty }: { empty: (b: Binyan) => boolean }) {
  * so `niשׁlaט` reads נ-i-שׁ-l-a-ט from the right. A bare `niCCaC` has no Hebrew and stays left to right.
  */
 export function Pattern({ display, radicals }: { display: string; radicals: readonly string[] }) {
+  const letter = useText().breakdown.part.root;
   const alts = slotPattern(display, radicals);
   const hebrew = alts.some((alt) => alt.some((p) => p.radical));
   return (
@@ -74,7 +75,7 @@ export function Pattern({ display, radicals }: { display: string; radicals: read
           {i > 0 && ' / '}
           {alt.map((p, j) =>
             p.radical ? (
-              <span key={j} lang="he" data-radical={p.radical} className={`font-sans text-base font-semibold ${RADICAL_TEXT[p.radical]}`} title={`root letter ${p.radical}`}>
+              <span key={j} lang="he" data-radical={p.radical} className={`font-sans text-base font-semibold ${RADICAL_TEXT[p.radical]}`} title={letter(p.radical)}>
                 {p.text}
               </span>
             ) : (
@@ -102,6 +103,7 @@ export default function Menorah({ root, selected, onSelect }: {
   selected: SelectedVerb | null;
   onSelect?: (v: SelectedVerb) => void;
 }) {
+  const text = useText();
   const verbsOf = (b: Binyan): VerbView[] => root?.verbs.filter((v) => v.binyan === b) ?? [];
   const empty = (b: Binyan) => root !== null && verbsOf(b).length === 0;
   const zoneLabel = 'pointer-events-none absolute left-1.5 text-[0.625rem] font-semibold uppercase tracking-wide';
@@ -110,12 +112,12 @@ export default function Menorah({ root, selected, onSelect }: {
       className="relative overflow-hidden rounded-lg border border-stone-200 dark:border-stone-700 [--passive:#e0f2fe] [--active:#fef3c7] dark:[--passive:#172c3b] dark:[--active:#362714]"
       style={{ backgroundImage: 'linear-gradient(to bottom, var(--passive) 50%, var(--active) 50%)' }}
     >
-      <div className={`${zoneLabel} top-0.5 text-sky-900 dark:text-sky-200`}>Passive</div>
+      <div className={`${zoneLabel} top-0.5 text-sky-900 dark:text-sky-200`}>{text.menorah.passive}</div>
       <div className="grid grid-cols-[4rem_minmax(0,1fr)] sm:grid-cols-[6rem_minmax(0,1fr)]">
         <div className="relative">
           <Drawing empty={empty} />
         </div>
-        <ol aria-label="The seven binyanim" className="grid" style={{ gridTemplateRows: 'repeat(7, 1fr)' }}>
+        <ol aria-label={text.home.binyanim} className="grid" style={{ gridTemplateRows: 'repeat(7, 1fr)' }}>
           {ARMS.map((arm) => {
             const info = BINYANIM.find((b) => b.id === arm.binyan)!;
             const verbs = verbsOf(arm.binyan);
@@ -128,13 +130,13 @@ export default function Menorah({ root, selected, onSelect }: {
                 className={`flex min-h-16 flex-col justify-center py-1 pr-2 pl-1.5 ${isEmpty ? 'opacity-40 dark:opacity-100 dark:text-stone-400' : ''} ${open ? 'bg-white/60 dark:bg-stone-700' : ''}`}
               >
                 <div className="flex flex-wrap items-baseline gap-x-2">
-                  <span className="font-semibold">{info.name}</span>
+                  <span className="font-semibold">{text.binyan[arm.binyan].name}</span>
                   <span className="text-xl" dir="rtl" lang="he">
                     {info.hebrew}
                   </span>
                   <Pattern display={info.display.past ?? ''} radicals={root?.radicals ?? []} />
                 </div>
-                <p className="text-xs leading-snug text-stone-700 dark:text-inherit">{info.sense}</p>
+                <p className="text-xs leading-snug text-stone-700 dark:text-inherit">{text.binyan[arm.binyan].sense}</p>
                 {verbs.length > 0 && (
                   <ul className="mt-1 space-y-0.5">
                     {verbs.map((v) => {
@@ -150,7 +152,7 @@ export default function Menorah({ root, selected, onSelect }: {
                             <span className="text-xl" dir="rtl" lang="he">
                               {v.lemma}
                             </span>
-                            <span className="line-clamp-1 text-sm">{listMeaning(verbMeaning(v))}</span>
+                            <VerbMeaning verb={v} short className="line-clamp-1 text-sm" />
                           </Link>
                         </li>
                       );
@@ -162,7 +164,7 @@ export default function Menorah({ root, selected, onSelect }: {
           })}
         </ol>
       </div>
-      <div className={`${zoneLabel} bottom-0.5 text-amber-900 dark:text-amber-200`}>Active</div>
+      <div className={`${zoneLabel} bottom-0.5 text-amber-900 dark:text-amber-200`}>{text.menorah.active}</div>
     </figure>
   );
 }

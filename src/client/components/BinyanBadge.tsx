@@ -1,4 +1,5 @@
 import { isProductive } from '../../shared/productive';
+import { useText } from '../lang';
 
 /**
  * The badge warms with the count, 1 → 7: neutral grey, then yellow, amber, orange, red. Productive counts (4 or more)
@@ -23,13 +24,14 @@ const CIRCUMFERENCE = 2 * Math.PI * R;
  * Amber and stone stay clear of the four root-letter hues (blue, vermillion, green, purple).
  */
 export default function BinyanBadge({ count }: { count: number }) {
+  const text = useText();
   const productive = isProductive(count);
   const step = Math.min(Math.max(Math.round(count), 1), 7) - 1;
   const arc = (CIRCUMFERENCE * Math.min(Math.max(count, 0), 7)) / 7;
   return (
     <svg
       role="img"
-      aria-label={`in ${count} of the 7 binyanim${productive ? ', productive' : ''}`}
+      aria-label={text.roots.badge(count, productive)}
       viewBox="0 0 36 36"
       className="size-9 shrink-0"
     >

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalRootHref, hrefFor, pageKey, parseRoute, popScrollsToTop } from '../../src/client/router';
+import { canonicalRootHref, hrefFor, pageKey, parseRoute, popScrollsToTop, startHref, switchPath } from '../../src/client/router';
 
 describe('root keys written another way', () => {
   const dvr = encodeURIComponent('דבר');
@@ -140,5 +140,38 @@ describe('pageKey', () => {
 describe('pageKey for a not-found page', () => {
   it('differs from home, so leaving it for home resets page state', () => {
     expect(pageKey({ name: 'notFound' })).not.toBe(pageKey({ name: 'home' }));
+  });
+});
+
+describe('languages', () => {
+  const dvr = encodeURIComponent('דבר');
+  it('parses prefixed paths like unprefixed ones; a wrong prefix is not a page', () => {
+    expect(parseRoute('/uk', '')).toEqual({ name: 'home' });
+    expect(parseRoute('/uk/', '')).toEqual({ name: 'home' });
+    expect(parseRoute('/uk/roots', '')).toEqual({ name: 'roots', letter: null });
+    expect(parseRoute(`/ro/r/${dvr}/piel/2-ledaber`, '?form=past.1s')).toMatchObject({ name: 'root', key: 'דבר', form: 'past.1s' });
+    for (const p of ['/UK', '/ukr', '/en/roots', '/uk/ro']) expect(parseRoute(p, ''), p).toEqual({ name: 'notFound' });
+  });
+  it('builds hrefs and canonical hrefs in the language', () => {
+    expect(hrefFor({ name: 'home' }, 'uk')).toBe('/uk');
+    expect(hrefFor({ name: 'search', q: 'a b' }, 'ro')).toBe('/ro/search?q=a%20b');
+    expect(canonicalRootHref('/uk/r/' + encodeURIComponent('ד־ב־ר'), '?x=1')).toBe(`/uk/r/${dvr}?x=1`);
+    expect(canonicalRootHref('/uk/r/' + dvr, '')).toBeNull();
+  });
+  it('switches a path between languages, never into a third one', () => {
+    expect(switchPath('/uk/roots', 'ro')).toBe('/ro/roots');
+    expect(switchPath('/uk', 'en')).toBe('/');
+    expect(switchPath('/', 'uk')).toBe('/uk');
+    expect(switchPath('/uk/ro', 'en')).toBe('/');
+    expect(switchPath('/uk/ro/roots', 'en')).toBe('/');
+    expect(switchPath('/uk/ro', 'ro')).toBe('/ro/ro');
+  });
+  it('sends only the bare home page to the remembered language', () => {
+    expect(startHref('/', '', 'uk')).toBe('/uk');
+    expect(startHref('/', '?utm=1', 'ro')).toBe('/ro?utm=1');
+    expect(startHref('/', '', 'en')).toBeNull();
+    expect(startHref('/', '', null)).toBeNull();
+    expect(startHref('/roots', '', 'uk')).toBeNull();
+    expect(startHref('/uk', '', 'en')).toBeNull();
   });
 });

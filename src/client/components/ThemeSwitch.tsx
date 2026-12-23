@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
+import { useText } from '../lang';
 import { applyTheme, nextTheme, resolveTheme, THEME_MEDIA, themePreference } from '../theme';
 
-const LABELS = { system: 'System', light: 'Light', dark: 'Dark' };
 const ICON_PATHS = {
   system: 'M3 3h14v10H3z M10 13v4 M7 17h6',
   light: 'M14 10a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z M10 1v2m0 14v2M1 10h2m14 0h2M3.6 3.6 5 5m10 10 1.4 1.4m0-12.8L15 5M5 15l-1.4 1.4',
@@ -9,6 +9,7 @@ const ICON_PATHS = {
 };
 
 export default function ThemeSwitch() {
+  const text = useText().theme;
   const [theme, setTheme] = useState(() => {
     try {
       return themePreference(window.localStorage.getItem('theme'));
@@ -36,7 +37,7 @@ export default function ThemeSwitch() {
     }
   }
 
-  const label = `Theme: ${LABELS[theme]}. Switch to ${LABELS[nextTheme(theme)]}`;
+  const label = text.label(text[theme], text[nextTheme(theme)]);
 
   return (
     <button

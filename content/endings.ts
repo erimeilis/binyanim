@@ -61,7 +61,8 @@ export const ENDINGS: Record<FormSlot, Affix> = {
   infinitive: a('ל', ''),
 };
 
-const PERSON: Record<string, string> = {
+/** The English person labels, by the part of a slot after the dot. */
+export const PERSON = {
   ms: 'm. sg.',
   fs: 'f. sg.',
   mp: 'm. pl.',
@@ -77,12 +78,12 @@ const PERSON: Record<string, string> = {
   '3p': 'they',
   '3mp': 'they (m.)',
   '3fp': 'they (f.)',
-};
+} as const;
 
 /** 'past.1s' → 'past · I', 'future.3fp' → 'future · they (f.)', 'infinitive' → 'infinitive'. */
 export const SLOT_LABEL = Object.fromEntries(
   SLOTS.map((slot) => {
     const [tense, person] = slot.split('.');
-    return [slot, person ? `${tense} · ${PERSON[person]}` : tense];
+    return [slot, person ? `${tense} · ${PERSON[person as keyof typeof PERSON]}` : tense];
   }),
 ) as Record<FormSlot, string>;

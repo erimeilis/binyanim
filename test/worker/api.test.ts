@@ -6,7 +6,7 @@ import { emitDataSql, emitSwapSql } from '../../scripts/sync/emit-sql';
 import { parsePealimPage } from '../../scripts/sync/pealim-page';
 import type { RootListItem, RootStats, RootView, SearchHit } from '../../src/shared/types';
 import app from '../../src/worker/index';
-import { FORM_SEARCH_SQL, getRoot } from '../../src/worker/queries';
+import { formSearchSql, getRoot, search as searchDb } from '../../src/worker/queries';
 import { d1 } from '../helpers/d1';
 import { fixtureWords } from '../helpers/fixtureWords';
 import { migrate } from '../helpers/migrate';
@@ -25,13 +25,13 @@ beforeAll(() => {
   const nfc = (s: string) => s.normalize('NFC');
   const addRoot = (root: string, key: string, id: number, slug: string) => {
     db.prepare('INSERT INTO roots VALUES (1, ?, ?, ?, ?, ?, ?, 1)').run(nfc(key), nfc(root), 'שבר', 'ש', '[]', '[]');
-    db.prepare("INSERT INTO verbs VALUES (1, ?, ?, 'paal', 'active', ?, NULL, 'x', 'x', NULL, ' ', 'https://example.test')").run(id, nfc(key), slug);
+    db.prepare("INSERT INTO verbs VALUES (1, ?, ?, 'paal', 'active', ?, NULL, 'x', 'x', NULL, ' ', 'https://example.test', NULL, NULL, NULL, NULL)").run(id, nfc(key), slug);
   };
   addRoot('שׁ־ב־ר', 'שׁבר', 9001, 'shin-break');
   addRoot('שׂ־ב־ר', 'שׂבר', 9002, 'sin-break');
   db.prepare("INSERT INTO roots VALUES (1, 'קקק', 'ק־ק־ק', 'קקק', 'ק', '[]', '[]', 60)").run();
   for (let i = 0; i < 60; i++) {
-    db.prepare("INSERT INTO verbs VALUES (1, ?, 'קקק', 'paal', 'active', ?, NULL, 'קקק', ?, 'cap', ' cap ', 'https://example.test')").run(9100 + i, `cap-${i}`, `קקק${i}`.replace(/\d/g, 'ק'));
+    db.prepare("INSERT INTO verbs VALUES (1, ?, 'קקק', 'paal', 'active', ?, NULL, 'קקק', ?, 'cap', ' cap ', 'https://example.test', NULL, NULL, NULL, NULL)").run(9100 + i, `cap-${i}`, `קקק${i}`.replace(/\d/g, 'ק'));
   }
   env = { DB: d1(db), ASSETS: {} as any };
 });
@@ -257,7 +257,7 @@ describe('Hebrew form search query plan', () => {
   it('looks up forms by (version, everyday) and (version, plain), never by version alone', () => {
     const db = new Database(':memory:');
     migrate(db);
-    const steps = (db.prepare('EXPLAIN QUERY PLAN ' + FORM_SEARCH_SQL).all('a', 'b', 'a', 'b') as { detail: string }[]).map((s) => s.detail);
+    const steps = (db.prepare('EXPLAIN QUERY PLAN ' + formSearchSql('uk')).all('a', 'b', 'a', 'b') as { detail: string }[]).map((s) => s.detail);
     expect(steps).toContain('SEARCH f USING INDEX idx_forms_everyday (version=? AND everyday=?)');
     expect(steps).toContain('SEARCH f USING INDEX idx_forms_plain (version=? AND plain=?)');
     for (const s of steps) {
@@ -296,6 +296,13 @@ describe('getRoot during a swap', () => {
     return { db: outer, calls: () => calls };
   };
 
+  it.each([1, 2])('gives a verb once when the swap lands before call %i of a search by meaning', async (n) => {
+    const r = racing(n);
+    const slugs = (await searchDb(r.db, 'speak', 'uk')).map((h) => h.slug);
+    expect(r.calls()).toBe(1);
+    expect(slugs).toContain('2-ledaber');
+    expect(new Set(slugs).size).toBe(slugs.length);
+  });
   it.each([1, 2, 3])('never mixes versions when the swap lands before call %i', async (n) => {
     const r = racing(n);
     const root = (await getRoot(r.db, 'דבר'))!;
@@ -304,5 +311,111 @@ describe('getRoot during a swap', () => {
     for (const v of root.verbs) {
       expect(v.forms.find((f) => f.slot === 'past.3ms')?.form, `${v.slug}:${v.voice}`).toBe(formOf(v.slug, v.voice));
     }
+  });
+});
+
+describe('languages', () => {
+  const meanings = {
+    '1-lichtov:active': { en: 'to write', uk: 'писати, пʼятнати', ro: 'a scrie, a învăța' },
+    '2-ledaber:active': { en: 'to speak, to talk', uk: 'говорити', ro: 'a vorbi' },
+    '2-ledaber:passive': { en: 'x', uk: 'обговорюватися', ro: 'a fi discutat' },
+  };
+  const lang = { DB: null as unknown as D1Database, ASSETS: {} as Fetcher };
+  const unsynced = { DB: null as unknown as D1Database, ASSETS: {} as Fetcher };
+  beforeAll(() => {
+    const load = (source: typeof meanings | Record<string, never>) => {
+      const db = new Database(':memory:');
+      migrate(db);
+      const rows = buildRows(entries, pages, undefined, source);
+      for (const f of emitDataSql(rows, 1, 500, fixtureWords(rows, {}))) db.exec(f);
+      db.exec(emitSwapSql(1));
+      return db;
+    };
+    const db = load(meanings);
+    db.prepare("UPDATE words SET translation_uk = 'мовлення' WHERE slug = '6000-dibur'").run();
+    lang.DB = d1(db);
+    unsynced.DB = d1(load({}));
+  });
+  const ask = async (path: string) => (await app.request(path, {}, lang)).json() as any;
+  const slugs = async (q: string, l: string) => ((await ask(`/api/search?q=${encodeURIComponent(q)}&lang=${l}`)) as SearchHit[]).map((h) => h.slug);
+  const dvr = '/api/root/' + encodeURIComponent('דבר');
+
+  it('gives a root its meanings in the language, English where there is none yet', async () => {
+    const uk = (await ask(dvr + '?lang=uk')) as RootView;
+    const of = (r: RootView, b: string) => r.verbs.find((v) => v.binyan === b)!;
+    expect(uk.lang).toBe('uk');
+    expect(of(uk, 'piel').translation).toBe('говорити');
+    expect(of(uk, 'pual')).toMatchObject({ translation: 'обговорюватися', activeTranslation: 'говорити' });
+    expect(uk.words[0].translation).toBe('мовлення');
+    const ro = (await ask(dvr + '?lang=ro')) as RootView;
+    const en = (await ask(dvr)) as RootView;
+    expect(of(ro, 'piel').translation).toBe('a vorbi');
+    expect(ro.words[0].translation).toBe(en.words[0].translation);
+    expect(of(ro, 'hifil').translation).toBe(of(en, 'hifil').translation);
+  });
+  it('marks a meaning that is English for want of a translation, and only that', async () => {
+    const ro = (await ask(dvr + '?lang=ro')) as RootView;
+    expect(ro.verbs.find((v) => v.binyan === 'piel')!.english).toBeUndefined();
+    expect(ro.verbs.find((v) => v.binyan === 'hifil')!.english).toBe(true);
+    expect(ro.words[0].english).toBe(true);
+    expect(ro.verbs.find((v) => v.binyan === 'hufal')!.activeEnglish).toBe(true);
+    expect(ro.verbs.find((v) => v.binyan === 'pual')!.activeEnglish).toBeUndefined();
+    const en = (await ask(dvr)) as RootView;
+    expect([...en.verbs, ...en.words].some((x) => 'english' in x)).toBe(false);
+    const list = (await ask(`/api/roots?letter=${encodeURIComponent('ת')}&lang=uk`)) as RootListItem[];
+    expect(list.length).toBeGreaterThan(0);
+    expect(list.every((r) => r.meaning === null || r.english)).toBe(true);
+    expect(((await ask(`/api/roots?letter=${encodeURIComponent('ד')}&lang=uk`)) as RootListItem[])[0].english).toBeUndefined();
+    const hits = (await ask('/api/search?q=vanquish&lang=uk')) as SearchHit[];
+    expect(hits[0]).toMatchObject({ translation: 'to vanquish, to exterminate', english: true });
+  });
+  it('marks a root note that has no translation as English', async () => {
+    const db = new Database(':memory:');
+    migrate(db);
+    for (const f of emitDataSql(result, 1, 500)) db.exec(f);
+    db.exec(emitSwapSql(1));
+    const known = JSON.parse((db.prepare("SELECT notes FROM roots WHERE key = 'עלה'").get() as { notes: string }).notes)[0];
+    db.prepare("UPDATE roots SET notes = ? WHERE key = 'עלה'").run(JSON.stringify([known, { text: 'A new note.', radical: 1 }]));
+    expect((await getRoot(d1(db), 'עלה', 'uk'))!.notes.map((n) => n.english)).toEqual([undefined, true]);
+    expect((await getRoot(d1(db), 'עלה', 'en'))!.notes.map((n) => n.english)).toEqual([undefined, undefined]);
+  });
+  it('treats an unknown language as English', async () => {
+    expect(await ask(dvr + '?lang=xx')).toEqual(await ask(dvr));
+    expect((await ask(dvr)).lang).toBeUndefined();
+  });
+  it('translates root notes in place, so breakdowns still point at the right one', async () => {
+    const path = '/api/root/' + encodeURIComponent('עלה');
+    const en = (await ask(path)) as RootView;
+    const uk = (await ask(path + '?lang=uk')) as RootView;
+    expect(en.notes.length).toBeGreaterThan(0);
+    expect(uk.notes.map((n) => n.radical)).toEqual(en.notes.map((n) => n.radical));
+    for (const n of uk.notes) expect(n.text).toMatch(/корен/);
+    expect(uk.verbs.map((v) => v.forms)).toEqual(en.verbs.map((v) => v.forms));
+  });
+  it('lists roots with their meaning in the language', async () => {
+    const list = (l: string) => ask(`/api/roots?letter=${encodeURIComponent('ד')}&lang=${l}`) as Promise<RootListItem[]>;
+    expect((await list('ro'))[0].meaning).toBe('a vorbi');
+    expect((await list('uk'))[0].meaning).toBe('говорити');
+  });
+  it('searches meanings in the language, then in English', async () => {
+    expect(await slugs('писати', 'uk')).toEqual(['1-lichtov']);
+    expect(await slugs('писати', 'en')).toEqual([]);
+    expect(await slugs('scrie', 'ro')).toEqual(['1-lichtov']);
+    for (const l of ['en', 'uk', 'ro']) expect(await slugs('write', l)).toEqual(['1-lichtov']);
+    expect(((await ask('/api/search?q=write&lang=uk')) as SearchHit[])[0].translation).toBe('писати, пʼятнати');
+  });
+  it('finds a word however its apostrophe or diacritics are typed', async () => {
+    for (const q of ["п'ятнати", 'п’ятнати', 'пʼятнати', 'ПʼЯТНАТИ']) expect(await slugs(q, 'uk'), q).toEqual(['1-lichtov']);
+    for (const q of ['invata', 'învăța', 'învăţa', 'a învăța']) expect(await slugs(q, 'ro'), q).toEqual(['1-lichtov']);
+  });
+  it('answers in English, without an error, when the database is migrated but not synced', async () => {
+    const get = async (path: string) => (await app.request(path, {}, unsynced)).json();
+    const same = async (path: string) => {
+      const strip = (v: any) => JSON.parse(JSON.stringify(v, (k, x) => (k === 'lang' || k === 'notes' || k === 'english' || k === 'activeEnglish' ? undefined : x)));
+      expect(strip(await get(`${path}${path.includes('?') ? '&' : '?'}lang=ro`)), path).toEqual(strip(await get(path)));
+    };
+    await same(dvr);
+    await same('/api/roots?letter=' + encodeURIComponent('ד'));
+    await same('/api/search?q=speak');
   });
 });

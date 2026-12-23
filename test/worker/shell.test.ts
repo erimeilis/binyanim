@@ -8,6 +8,7 @@ import type { RootView } from '../../src/shared/types';
 import app from '../../src/worker/index';
 import { injectRoot } from '../../src/worker/shell';
 import { d1 } from '../helpers/d1';
+import { TEXT } from '../../content/text';
 import { PASSIVE_TRANSLATIONS } from '../../content/passive-translations';
 import { THEME_COLOR } from '../../src/client/theme';
 import { migrate } from '../helpers/migrate';
@@ -205,5 +206,71 @@ describe('GET /r/*', () => {
     expect(await res.text()).toBe('shell unavailable');
     const boom = { ...env, ASSETS: assets(() => { throw new Error('x'); }) };
     expect((await app.request('/r/' + key, {}, boom)).status).toBe(502);
+  });
+});
+
+describe('pages in Ukrainian and Romanian', () => {
+  const key = encodeURIComponent('דבר');
+  const page = async (path: string) => {
+    const res = await app.request(path, {}, env);
+    return { status: res.status, html: await res.text(), cache: res.headers.get('cache-control') };
+  };
+  it('serves every page under a prefix with its language, title and description', async () => {
+    for (const [path, title] of [['/uk', TEXT.uk.title.home], ['/uk/', TEXT.uk.title.home], ['/ro/roots', TEXT.ro.title.roots], ['/ro/search?q=x', TEXT.ro.title.search('x')], [`/uk/roots/${encodeURIComponent('ד')}`, TEXT.uk.title.rootsLetter('ד')], ['/uk/roots/%d7%93', TEXT.uk.title.rootsLetter('ד')], ['/uk/nothing', TEXT.uk.title.notFound], ['/uk/roots/x', TEXT.uk.title.notFound], ['/uk/r', TEXT.uk.title.notFound], ['/uk/roots/%E0%A4%A', TEXT.uk.title.notFound]] as const) {
+      const lang = path.slice(1, 3) as 'uk' | 'ro';
+      const { status, html } = await page(path);
+      expect(status, path).toBe(title === TEXT.uk.title.notFound ? 404 : 200);
+      expect(html).toContain(`<html lang="${lang}">`);
+      expect(html).toContain(`<title>${title}</title>`);
+      expect(html).toContain(TEXT[lang].description);
+    }
+  });
+  it('escapes a search in the title', async () => {
+    const { html } = await page('/uk/search?q=' + encodeURIComponent('</title><script>alert(1)</script>'));
+    expect(html).not.toContain('<script>alert(1)');
+  });
+  it('serves a root in the language, with its address in all three', async () => {
+    for (const path of [`/uk/r/${key}`, `/uk/r/${key}/piel/2-ledaber?form=past.1s`]) {
+      const { status, html } = await page(path);
+      expect(status).toBe(200);
+      expect(html).toContain('<html lang="uk">');
+      expect(html).toContain('<title>ד־ב־ר — один корінь, сім біньянів · Binyanimator</title>');
+      expect(html).toContain('(Піʼель)');
+      expect(html).toContain(`property="og:url" content="http://localhost/uk/r/${key}"`);
+      expect(JSON.parse(/window\.__ROOT__=(.*?)<\/script>/s.exec(html)![1])).toMatchObject({ key: 'דבר', lang: 'uk' });
+      for (const [l, p] of [['en', ''], ['uk', '/uk'], ['ro', '/ro']]) {
+        expect(html).toContain(`<link rel="alternate" hreflang="${l}" href="http://localhost${p}/r/${key}">`);
+      }
+    }
+  });
+  it('404s an address under a root that is no page, as the client does', async () => {
+    for (const path of [`/uk/r/${key}/extra`, `/ro/r/${key}/piel`, `/uk/r/${key}/nope/2-ledaber`, `/uk/r/${key}/piel/2-ledaber/more`, `/r/${key}/extra`]) {
+      const { status, html, cache } = await page(path);
+      expect(status, path).toBe(404);
+      expect(cache).toBe('no-store');
+      expect(html).not.toContain('window.__ROOT__');
+      // An unknown English page keeps the plain shell's title; the client sets it.
+      expect(html).toContain(`<title>${path.startsWith('/uk') ? TEXT.uk.title.notFound : path.startsWith('/ro') ? TEXT.ro.title.notFound : 'Binyanimator'}</title>`);
+    }
+  });
+  it('gives the English root page the same links', async () => {
+    expect((await page('/r/' + key)).html.match(/rel="alternate" hreflang=/g)).toHaveLength(3);
+  });
+  it('404s an unknown or malformed root in the language, uncached', async () => {
+    for (const path of ['/uk/r/xyz', '/uk/r/%E0%A4%A', '/ro/r/' + encodeURIComponent('דבר!')]) {
+      const { status, html, cache } = await page(path);
+      expect(status, path).toBe(404);
+      expect(cache).toBe('no-store');
+      expect(html).toContain(`<html lang="${path.slice(1, 3)}">`);
+      expect(html).not.toContain('__ROOT__');
+    }
+  });
+  it('runs the Worker first for the prefixed addresses', () => {
+    const config = readFileSync('wrangler.jsonc', 'utf8');
+    for (const p of ['"/uk"', '"/uk/*"', '"/ro"', '"/ro/*"']) expect(config).toContain(p);
+  });
+  it('502s when the shell is unavailable', async () => {
+    const bad = { ...env, ASSETS: assets(() => new Response('no', { status: 500 })) };
+    for (const path of ['/uk', '/uk/r/' + key]) expect((await app.request(path, {}, bad)).status).toBe(502);
   });
 });

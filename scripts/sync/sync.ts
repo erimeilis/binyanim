@@ -8,6 +8,7 @@ import type { Binyan, RootNote } from '../../src/shared/types';
 import { buildRows, type BuildResult, type PealimEntry } from './build-rows';
 import { PEALIM_CONFIG, wranglerExec, type D1Exec } from './d1-exec';
 import { buildWords, wordRootKey, type KnownWordPage, type WordEntry } from './build-words';
+import { emptyReport, meaningLines } from './meanings';
 import { emitDataSql, emitPageCacheSql, emitSwapSql, emitWordPageCacheSql, emitWordPageMissingSql } from './emit-sql';
 import { parsePealimPage, withRadicals, type PealimPage } from './pealim-page';
 import { EMPTY_WORD_PAGE, parseWordPage, type WordPage } from './word-page';
@@ -240,7 +241,8 @@ export async function runSync(deps: SyncDeps, opts: SyncOptions): Promise<{ repo
     sql: emitWordPageMissingSql,
   });
   // A word whose page is missing (404/410) still has its lemma, meaning and root: it is kept, without page details.
-  const words = buildWords(wordEntries, wordPages, rootKeys);
+  const wordMeanings = emptyReport();
+  const words = buildWords(wordEntries, wordPages, rootKeys, wordMeanings);
   const lines: string[] = [];
   for (const [binyan, c] of Object.entries(result.coverage)) {
     const verbs = result.verbs.filter((v) => v.binyan === binyan).length;
@@ -251,6 +253,7 @@ export async function runSync(deps: SyncDeps, opts: SyncOptions): Promise<{ repo
   for (const s of [...skipped, ...result.skipped]) lines.push(`skipped ${s.slug}: ${s.reason}`);
   for (const slug of result.untranslated) lines.push(`no passive translation ${slug}: add it to content/passive-translations.ts`);
   lines.push(`passive verbs without a translation: ${result.untranslated.length}`);
+  lines.push(...meaningLines('verb', result.meanings), ...meaningLines('word', wordMeanings));
   lines.push(`pages fetched ${verbFetch.fetched}, cached ${cached}`);
   lines.push(`words ${words.length} (${words.filter((w) => w.pos !== null).length} with a part of speech); word pages fetched ${wordFetch.fetched}, cached ${wordsCached}`);
 
