@@ -1,4 +1,5 @@
-import { BINYANIM } from '../../content/binyanim';
+import { TEXT } from '../../content/text';
+import { LANGS, type Lang } from '../shared/lang';
 import type { RootView } from '../shared/types';
 import { verbMeaning } from '../shared/verbMeaning';
 
@@ -16,12 +17,9 @@ const scriptJson = (value: unknown): string =>
     .split(String.fromCharCode(0x2029))
     .join('\\u2029');
 
-function describe(root: RootView): string {
+function describe(root: RootView, lang: Lang): string {
   const plain = root.verbs
-    .map((v) => {
-      const binyan = BINYANIM.find((b) => b.id === v.binyan)?.name ?? v.binyan;
-      return `${v.lemma} (${binyan}) ${verbMeaning(v)}`;
-    })
+    .map((v) => `${v.lemma} (${TEXT[lang].binyan[v.binyan].name}) ${verbMeaning(v, lang)}`)
     .join(' · ')
     .replace(/\s+/g, ' ');
   // Cut the plain text by code point (never inside a surrogate pair), then escape, so no entity is cut.
@@ -31,15 +29,33 @@ function describe(root: RootView): string {
 /** Insert `text` into `html` at `index` (no replacement patterns, unlike String.replace with a string). */
 const insertAt = (html: string, index: number, text: string): string => html.slice(0, index) + text + html.slice(index);
 
+/** The shell in a language: `<html lang>`. The English shell is index.html as built. */
+const inLanguage = (html: string, lang: Lang): string => (lang === 'en' ? html : html.replace(/<html(?: lang="[^"]*")?/, `<html lang="${lang}"`));
+
+const withTitle = (html: string, title: string): string => html.replace(/<title>[\s\S]*?<\/title>/, () => `<title>${esc(title)}</title>`);
+
+const intoHead = (html: string, tags: string): string => {
+  const head = html.indexOf('</head>');
+  return head === -1 ? html : insertAt(html, head, tags);
+};
+
+/** The shell of a page with no root data, in its language; an English one is unchanged. */
+export function localizeShell(shellHtml: string, lang: Lang, title: string): string {
+  if (lang === 'en') return shellHtml;
+  return intoHead(withTitle(inLanguage(shellHtml, lang), title), `<meta name="description" content="${esc(TEXT[lang].description)}">`);
+}
+
 /**
  * Put one root's data and preview tags into the SPA shell. Pure string work so it runs in Node tests.
- * A null root returns the shell unchanged.
+ * A null root returns the shell unchanged. `alternates` is the page's address in every language.
  */
-export function injectRoot(shellHtml: string, root: RootView | null, pageUrl: string): string {
+export function injectRoot(
+  shellHtml: string, root: RootView | null, pageUrl: string, lang: Lang = 'en', alternates?: Readonly<Record<Lang, string>>,
+): string {
   if (!root) return shellHtml;
-  const title = `${root.root} — one root, seven binyanim · Binyanimator`;
-  const description = esc(describe(root));
-  let html = shellHtml.replace(/<title>[\s\S]*?<\/title>/, () => `<title>${esc(title)}</title>`);
+  const title = TEXT[lang].title.sharedRoot(root.root);
+  const description = esc(describe(root, lang));
+  let html = withTitle(inLanguage(shellHtml, lang), title);
 
   const meta = [
     `<meta name="description" content="${description}">`,
@@ -47,9 +63,9 @@ export function injectRoot(shellHtml: string, root: RootView | null, pageUrl: st
     `<meta property="og:description" content="${description}">`,
     `<meta property="og:url" content="${esc(pageUrl)}">`,
     '<meta property="og:type" content="website">',
+    ...(alternates ? LANGS.map((l) => `<link rel="alternate" hreflang="${l}" href="${esc(alternates[l])}">`) : []),
   ].join('');
-  const head = html.indexOf('</head>');
-  if (head !== -1) html = insertAt(html, head, meta);
+  html = intoHead(html, meta);
 
   const data = `<script>window.__ROOT__=${scriptJson(root)}</script>`;
   const body = html.indexOf('<body');

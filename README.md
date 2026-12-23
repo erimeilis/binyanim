@@ -10,6 +10,9 @@ tables are worked examples of the explanation. The site runs on a Cloudflare Wor
 Verb data comes from [Pealim](https://www.pealim.com). The forms are read from the `pealim` D1 database
 of the DikDuk project, read-only.
 
+The site is in English, Ukrainian (`/uk/…`) and Romanian (`/ro/…`). English addresses have no prefix. The switcher in the
+header keeps the page and remembers the choice in the browser.
+
 ---
 
 ## Develop
@@ -24,6 +27,27 @@ npm run dev
 ```bash
 npm test
 npm run typecheck
+```
+
+---
+
+## Languages
+
+| What | Where |
+| --- | --- |
+| Interface texts and explanations | `content/text/en.ts`, `uk.ts`, `ro.ts`. The type in `types.ts` makes a missing text a type error. |
+| Verb meanings | `content/meanings/verbs.ts`, by `<slug>:<active\|passive>` |
+| Meanings of other words | `content/meanings/words.ts`, by slug |
+
+Claude wrote the Ukrainian and Romanian texts and meanings. No native speaker has checked them.
+
+Each meaning also holds the English one it was written from. The sync puts the meanings in the database and lists every
+one that is missing, or whose English has changed since. The site shows the English meaning where there is no other.
+
+To see edited meanings on a local database that already has data, without a new sync:
+
+```bash
+npm run meanings:local
 ```
 
 ---
@@ -61,6 +85,9 @@ the data should change:
 npm run db:migrate:remote
 npm run sync -- --target=remote
 ```
+
+For a change to meanings, or one with a migration, keep this order: migrate, sync, push. The new meanings show on the
+site only after a sync.
 
 The site lives at <https://binyanimator.redshoes.pro>. The `routes` entry in `wrangler.jsonc` attaches that
 Custom Domain on deploy; Cloudflare creates its DNS record and certificate.

@@ -1,3 +1,5 @@
+import type { Lang } from './lang';
+
 export type Binyan = 'paal' | 'nifal' | 'piel' | 'pual' | 'hifil' | 'hufal' | 'hitpael';
 export type Tense = 'present' | 'past' | 'future' | 'imperative' | 'infinitive';
 export type FormSlot = `${Exclude<Tense, 'infinitive'>}.${string}` | 'infinitive'; // e.g. 'past.1s', 'present.fp'
@@ -6,9 +8,11 @@ export interface BreakdownPart { text: string; kind: PartKind; radical?: 1 | 2 |
 export type ChangeKind = 'dropped' | 'vowel-letter' | 'assimilated' | 'metathesis' | 'doubled';
 export interface RadicalChange { radical: 1 | 2 | 3 | 4; change: ChangeKind; noteIndex: number | null }
 export interface Breakdown { parts: BreakdownPart[]; changes: RadicalChange[] }
-export interface RootNote { text: string; radical: 1 | 2 | 3 | 4 | null }
+export interface RootNote extends Fallback { text: string; radical: 1 | 2 | 3 | 4 | null }
 export interface FormView { slot: FormSlot; form: string; everyday: string; breakdown: Breakdown | null }
-export interface VerbView {
+/** On whatever carries a meaning or a note: set when it is English because the language asked for has none yet. */
+export interface Fallback { english?: true }
+export interface VerbView extends Fallback {
   id: number;
   binyan: Binyan;
   voice: 'active' | 'passive';
@@ -17,11 +21,13 @@ export interface VerbView {
   translation: string | null;
   activeLemma: string | null;
   activeTranslation: string | null;
+  /** `activeTranslation` is English because the language asked for has none yet. */
+  activeEnglish?: true;
   sourceUrl: string;
   forms: FormView[];
 }
 /** A non-verb word with the root (noun, adjective, adverb, …), as its Pealim page describes it. */
-export interface WordView {
+export interface WordView extends Fallback {
   slug: string;
   lemma: string;
   translation: string | null;
@@ -34,14 +40,18 @@ export interface WordView {
   /** The word's Pealim page; null when that page answered 404/410 at the last sync. */
   sourceUrl: string | null;
 }
-export interface RootView { key: string; root: string; radicals: string[]; notes: RootNote[]; verbs: VerbView[]; words: WordView[] }
+export interface RootView {
+  /** The language of its meanings and notes; absent means English. */
+  lang?: Lang;
+  key: string; root: string; radicals: string[]; notes: RootNote[]; verbs: VerbView[]; words: WordView[];
+}
 /** One root in a letter's list; `meaning` is the meaning of its most basic active verb (Pa'al first). */
-export interface RootListItem { key: string; root: string; binyanCount: number; meaning: string | null }
+export interface RootListItem extends Fallback { key: string; root: string; binyanCount: number; meaning: string | null }
 /** How many roots the site has, and how many of them are productive (see shared/productive). */
 export interface RootCounts { roots: number; productive: number }
 /** The site's root counts overall and per first letter (a letter with no roots is absent). */
 export interface RootStats extends RootCounts { byLetter: Record<string, RootCounts> }
-export interface SearchHit {
+export interface SearchHit extends Fallback {
   key: string;
   root: string;
   binyan: Binyan;

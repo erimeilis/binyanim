@@ -1,5 +1,6 @@
 import { rootKey } from '../../src/shared/hebrew';
 import { withoutGrammarLabels } from './build-rows';
+import { emptyReport, translate, WORD_SOURCE, type MeaningReport, type Translated } from './meanings';
 import type { WordPage } from './word-page';
 
 /** A non-verb Pealim entry with a root: a noun, adjective, adverb, … */
@@ -28,6 +29,8 @@ export interface WordRow {
   sourceUrl: string;
   /** The Pealim page answered 404/410: the word is kept, without a link to it. */
   pageMissing: boolean;
+  /** The meaning in the other languages; null where content/meanings has none yet. */
+  meanings: Translated;
 }
 
 const nfc = (s: string): string => s.normalize('NFC');
@@ -37,25 +40,31 @@ export const wordRootKey = (entry: WordEntry): string => rootKey(nfc(entry.root)
 
 /**
  * One row per word whose root is on the site (`rootKeys`). The part of speech, gender and pattern come from the word's
- * Pealim page; without a page, Pealim's own "adjective" label is still used.
+ * Pealim page; without a page, Pealim's own "adjective" label is still used. `report` collects the meanings missing or
+ * stale in the other languages.
  */
-export function buildWords(entries: WordEntry[], pages: Map<string, KnownWordPage>, rootKeys: Set<string>): WordRow[] {
+export function buildWords(
+  entries: WordEntry[], pages: Map<string, KnownWordPage>, rootKeys: Set<string>,
+  report: MeaningReport = emptyReport(), source = WORD_SOURCE,
+): WordRow[] {
   const rows: WordRow[] = [];
   for (const e of entries) {
     const key = wordRootKey(e);
     if (!rootKeys.has(key)) continue;
     const page = pages.get(e.slug);
+    const translation = withoutGrammarLabels(e.translation) || null;
     rows.push({
       slug: e.slug,
       rootKey: key,
       lemma: nfc(e.lemma),
-      translation: withoutGrammarLabels(e.translation) || null,
+      translation,
       pos: page?.pos ?? (e.kind === 'adjective' ? 'adjective' : null),
       gender: page?.gender ?? null,
       pattern: page?.pattern ?? null,
       patternKey: page?.patternKey ?? null,
       sourceUrl: e.sourceUrl,
       pageMissing: page?.missing !== undefined,
+      meanings: translate(e.slug, translation, source, report),
     });
   }
   return rows;

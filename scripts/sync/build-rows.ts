@@ -2,8 +2,11 @@ import { SLOTS } from '../../content/endings';
 import { ACTIVE_TRANSLATIONS } from '../../content/active-translations';
 import { PASSIVE_TRANSLATIONS, UNUSED_PASSIVES } from '../../content/passive-translations';
 import { breakDown } from '../../src/breakdown/breakdown';
+import type { Lang } from '../../src/shared/lang';
+import { searchWords } from '../../src/shared/searchWords';
 import { baseLetter, plain, rootKey, rootPlain, rootRadicals } from '../../src/shared/hebrew';
 import type { Binyan, Breakdown, FormSlot, RootNote } from '../../src/shared/types';
+import { translateVerb, VERB_SOURCE, type MeaningReport, type Translated } from './meanings';
 import { binyanFromLabel, withRadicals, type PealimPage } from './pealim-page';
 
 export interface PealimEntry { slug: string; root: string; translation: string; sourceUrl: string; data: any }
@@ -11,12 +14,17 @@ export interface RootRow { key: string; root: string; plain: string; firstLetter
 export interface VerbRow {
   ref: string; rootKey: string; binyan: Binyan; voice: 'active' | 'passive'; slug: string; activeRef: string | null;
   lemma: string; lemmaPlain: string; translation: string | null; translationWords: string | null; sourceUrl: string;
+  /** The meaning in the other languages; null where content/meanings has none yet. */
+  meanings: Translated;
+  meaningWords: Translated;
 }
 export interface FormRow { verbRef: string; slot: FormSlot; form: string; plain: string; everyday: string; breakdown: Breakdown | null }
 export interface BuildResult {
   roots: RootRow[]; verbs: VerbRow[]; forms: FormRow[]; skipped: { slug: string; reason: string }[];
   /** Slugs whose passive verb is in neither PASSIVE_TRANSLATIONS nor UNUSED_PASSIVES of content/passive-translations. */
   untranslated: string[];
+  /** Verbs whose meaning in another language is missing or was written for another English meaning. */
+  meanings: MeaningReport;
   coverage: Record<Binyan, { forms: number; explained: number }>;
   /** Per root-note sentence: the forms of every verb whose own page carries that note, and how many got a breakdown. */
   noteCoverage: Map<string, { forms: number; explained: number }>;
@@ -40,8 +48,6 @@ function formOf(forms: any, slot: FormSlot): string {
   const raw = slot === 'infinitive' ? forms.infinitive : forms[slot.split('.')[0]]?.[slot.split('.')[1]];
   return typeof raw === 'string' ? nfc(raw) : '';
 }
-
-const translationWords = (t: string): string => ` ${t.toLowerCase().replace(/[^\p{L}]+/gu, ' ').trim()} `;
 
 /** A grammar label, not a meaning: "transitive", "intransitive", "(both) transitive and intransitive". */
 const GRAMMAR_LABEL = /^(?:both )?(?:in)?transitive(?: and (?:in)?transitive)?$/i;
@@ -83,11 +89,12 @@ function passiveMeaning(slug: string, activeLemma: string, activeMeaning: string
   return written === undefined ? null : withoutGrammarLabels(written) || null;
 }
 
-export function buildRows(entries: PealimEntry[], pages: Map<string, PealimPage>, passives: PassiveSource = PASSIVES): BuildResult {
+export function buildRows(entries: PealimEntry[], pages: Map<string, PealimPage>, passives: PassiveSource = PASSIVES, source = VERB_SOURCE): BuildResult {
   const verbs: VerbRow[] = [];
   const forms: FormRow[] = [];
   const skipped: BuildResult['skipped'] = [];
   const untranslated: string[] = [];
+  const meaningReport: MeaningReport = { missing: [], stale: [] };
   const coverage = Object.fromEntries(BINYANIM.map((b) => [b, { forms: 0, explained: 0 }])) as BuildResult['coverage'];
   const noteCoverage: BuildResult['noteCoverage'] = new Map();
   const rootMap = new Map<string, { row: RootRow; binyanim: Set<Binyan>; seen: Set<string> }>();
@@ -158,14 +165,19 @@ export function buildRows(entries: PealimEntry[], pages: Map<string, PealimPage>
       // Pealim has no meaning for a Pu'al/Huf'al: it comes from content/passive-translations.
       const translation = voice === 'active' ? activeMeaning : passiveMeaning(entry.slug, activeLemma, activeMeaning, passives);
       if (voice === 'passive' && translation === null) untranslated.push(entry.slug);
+      const rare = voice === 'passive' && passives.unused.has(entry.slug);
+      const meanings = translateVerb({ slug: entry.slug, voice, english: translation, rare, activeLemma, activeEnglish: activeMeaning }, source, meaningReport);
+      const words = (lang: Lang, text: string | null) => (voice === 'active' && text !== null ? searchWords(text, lang) : null);
       verbs.push({
         ref, rootKey: key, binyan, voice, slug: entry.slug,
         activeRef: voice === 'passive' ? `${entry.slug}:active` : null,
         lemma, lemmaPlain: plain(lemma),
         translation,
         // Search by meaning stays on active verbs, as before.
-        translationWords: voice === 'active' && translation !== null ? translationWords(translation) : null,
+        translationWords: words('en', translation),
         sourceUrl: entry.sourceUrl,
+        meanings,
+        meaningWords: { uk: words('uk', meanings.uk), ro: words('ro', meanings.ro) },
       });
       acc!.binyanim.add(binyan);
       for (const slot of SLOTS) {
@@ -199,5 +211,5 @@ export function buildRows(entries: PealimEntry[], pages: Map<string, PealimPage>
   }
 
   const roots = [...rootMap.values()].map(({ row, binyanim }) => ({ ...row, binyanCount: binyanim.size }));
-  return { roots, verbs, forms, skipped, untranslated, coverage, noteCoverage };
+  return { roots, verbs, forms, skipped, untranslated, meanings: meaningReport, coverage, noteCoverage };
 }

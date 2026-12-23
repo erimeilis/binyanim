@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { fetchRoot } from '../api';
+import type { Lang } from '../../shared/lang';
+import { DataLangProvider, useLang, useText } from '../lang';
 import Menorah, { type SelectedVerb } from '../components/Menorah';
 import RootLetters from '../components/RootLetters';
 import RootNotes from '../components/RootNotes';
@@ -12,28 +14,30 @@ import type { FormSlot, RootView } from '../../shared/types';
 
 type RootRoute = Extract<Route, { name: 'root' }>;
 
-/** undefined = loading, null = not found, 'error' = the fetch failed. */
-type Loaded = { key: string; root: RootView | null | 'error' | undefined };
+/** undefined = none yet, null = not found. */
+type Loaded = { key: string; lang: Lang; root: RootView | null | undefined };
 
 const sameKey = (a: string, b: string) => a.normalize('NFC') === b.normalize('NFC');
 
 /** A root the site does not have: the header search is the way on, so no second search box here. */
 export function RootNotFound({ navigate }: { navigate?: Navigate }) {
+  const text = useText().root.missing;
   return (
     <div className="space-y-3">
-      <h1 className="text-2xl font-bold">Root not found</h1>
+      <h1 className="text-2xl font-bold">{text.heading}</h1>
       <p>
-        There is no root like that here. Search a verb form, a root or a meaning with the search at the top of the page, or{' '}
+        {text.text}{' '}
         <Link to={{ name: 'roots', letter: null }} navigate={navigate} className="underline">
-          browse the roots
+          {text.link}
         </Link>
-        .
+        {text.after}
       </p>
     </div>
   );
 }
 
 function RootHeading({ root }: { root: RootView }) {
+  const text = useText();
   const filled = new Set(root.verbs.map((v) => v.binyan)).size;
   return (
     <header className="space-y-1">
@@ -41,7 +45,7 @@ function RootHeading({ root }: { root: RootView }) {
         {root.radicals.length > 0 ? <RootLetters radicals={root.radicals} /> : root.root}
       </h1>
       <p className="text-sm text-stone-600 dark:text-stone-300">
-        Root in {filled} of 7 binyanim.
+        {text.root.inBinyanim(filled)}
       </p>
     </header>
   );
@@ -54,29 +58,37 @@ export default function RootPage({ route, initial, navigate }: {
   initial?: RootView;
   navigate?: Navigate;
 }) {
+  const lang = useLang();
+  const text = useText();
   const [loaded, setLoaded] = useState<Loaded>(() => ({
     key: route.key,
-    root: initial && sameKey(initial.key, route.key) ? initial : undefined,
+    lang,
+    root: initial && sameKey(initial.key, route.key) && (initial.lang ?? 'en') === lang ? initial : undefined,
   }));
-  const current = loaded.key === route.key ? loaded.root : undefined;
+  const [failed, setFailed] = useState<{ key: string; lang: Lang } | null>(null);
+  const error = failed?.key === route.key && failed.lang === lang;
+  // After a language switch the page keeps the old language's data until the new one lands, or if that fails. An old
+  // "not found" is not kept: it would hide that the new request failed.
+  const current = loaded.key === route.key && (loaded.root !== null || loaded.lang === lang) ? loaded.root : undefined;
 
   useEffect(() => {
-    if (loaded.key === route.key && loaded.root !== undefined) return;
+    if (loaded.key === route.key && loaded.lang === lang && loaded.root !== undefined) return;
     let live = true;
-    setLoaded({ key: route.key, root: undefined });
-    fetchRoot(route.key).then(
-      (r) => live && setLoaded({ key: route.key, root: r }),
-      () => live && setLoaded({ key: route.key, root: 'error' }),
+    setFailed(null);
+    if (loaded.key !== route.key) setLoaded({ key: route.key, lang, root: undefined });
+    fetchRoot(route.key, lang).then(
+      (r) => live && setLoaded({ key: route.key, lang, root: r }),
+      () => live && setFailed({ key: route.key, lang }),
     );
     return () => {
       live = false;
     };
-    // Only a new key needs data; `loaded` is read to skip the fetch when the data is already here.
-  }, [route.key]);
+    // Only a new key or language needs data; `loaded` is read to skip the fetch when the data is already here.
+  }, [route.key, lang]);
 
-  const title = current === null ? 'root not found' : current && current !== 'error' ? current.root : route.key;
+  const title = current === null ? text.title.rootNotFound : text.title.root(current ? current.root : route.key);
   useEffect(() => {
-    document.title = `Binyanimator — ${title}`;
+    document.title = title;
   }, [title]);
 
   // Scroll the forms into view after a verb is picked on a narrow screen (they open below the menorah).
@@ -105,7 +117,7 @@ export default function RootPage({ route, initial, navigate }: {
   }, []);
   useEffect(() => {
     if (revealPending.current === null) return;
-    if (revealPending.current !== hrefFor(route)) {
+    if (revealPending.current !== hrefFor(route, lang)) {
       revealPending.current = null;
       return;
     }
@@ -127,9 +139,9 @@ export default function RootPage({ route, initial, navigate }: {
     });
   });
 
-  if (current === undefined) return <p role="status">Loading…</p>;
+  const failure = error && <p role="alert" className="text-red-700 dark:text-red-300">{text.root.failed}</p>;
+  if (current === undefined) return failure || <p role="status">{text.loading}</p>;
   if (current === null) return <RootNotFound navigate={navigate} />;
-  if (current === 'error') return <p role="alert" className="text-red-700 dark:text-red-300">Could not load this root — try again.</p>;
 
   const root = current;
   const verb = route.binyan && route.slug ? root.verbs.find((v) => v.binyan === route.binyan && v.slug === route.slug) : undefined;
@@ -146,23 +158,26 @@ export default function RootPage({ route, initial, navigate }: {
   const closeForm = () => navigate?.({ ...route, form: null }, { replace: true, scroll: false });
 
   return (
-    <div className="space-y-6">
-      <RootHeading root={root} />
-      <RootNotes notes={root.notes} highlight={highlight} />
-      <div className="space-y-6 md:grid md:grid-cols-2 md:items-start md:gap-6 md:space-y-0">
-        <Menorah root={root} selected={verb ? { binyan: verb.binyan, slug: verb.slug } : null} onSelect={select} />
-        <div ref={formsRef} className="min-w-0 scroll-mt-4">
-          {verb ? (
-            <VerbForms verb={verb} selected={form ? form.slot : null} onFormTap={tapForm} onFormClose={closeForm} notes={root.notes} radicals={root.radicals} />
-          ) : route.binyan ? (
-            <p className="text-stone-600 dark:text-stone-300">That verb is not on this root. Tap a verb on the menorah.</p>
-          ) : (
-            <p className="text-stone-600 dark:text-stone-300">Tap a verb on the menorah to see all its forms and how each one is built.</p>
-          )}
+    <DataLangProvider lang={loaded.lang}>
+      <div className="space-y-6">
+        {failure}
+        <RootHeading root={root} />
+        <RootNotes notes={root.notes} highlight={highlight} />
+        <div className="space-y-6 md:grid md:grid-cols-2 md:items-start md:gap-6 md:space-y-0">
+          <Menorah root={root} selected={verb ? { binyan: verb.binyan, slug: verb.slug } : null} onSelect={select} />
+          <div ref={formsRef} className="min-w-0 scroll-mt-4">
+            {verb ? (
+              <VerbForms verb={verb} selected={form ? form.slot : null} onFormTap={tapForm} onFormClose={closeForm} notes={root.notes} radicals={root.radicals} />
+            ) : route.binyan ? (
+              <p className="text-stone-600 dark:text-stone-300">{text.root.verbNotHere}</p>
+            ) : (
+              <p className="text-stone-600 dark:text-stone-300">{text.root.tapVerb}</p>
+            )}
+          </div>
         </div>
+        {/* A root from a Worker before words (inlined or fetched; an open tab can outlive a rollback) has none. */}
+        <RootWords words={root.words ?? []} />
       </div>
-      {/* A root from a Worker before words (inlined or fetched; an open tab can outlive a rollback) has none. */}
-      <RootWords words={root.words ?? []} />
-    </div>
+    </DataLangProvider>
   );
 }

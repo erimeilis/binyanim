@@ -1,14 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { SLOTS } from '../../content/endings';
-import { parseRootKey } from '../shared/hebrew';
-import type { Binyan, FormSlot } from '../shared/types';
+import { splitLang, withLang, type Lang } from '../shared/lang';
+import { storedLang, storeLang } from './langChoice';
+import { parseRoute, type Route } from '../shared/route';
 
-export type Route =
-  | { name: 'home' }
-  | { name: 'roots'; letter: string | null }
-  | { name: 'search'; q: string }
-  | { name: 'root'; key: string; binyan: Binyan | null; slug: string | null; form: FormSlot | null }
-  | { name: 'notFound' };
+export { parseRoute, type Route };
 
 /** How navigate changes history: `replace` swaps the current entry; `scroll: false` keeps the scroll position. */
 export interface NavigateOptions {
@@ -17,46 +12,6 @@ export interface NavigateOptions {
 }
 export type Navigate = (r: Route, opts?: NavigateOptions) => void;
 
-/** The 22 regular letters, aleph to tav (final forms are not listed). */
-export const LETTERS = [...'אבגדהוזחטיכלמנסעפצקרשת'];
-
-const BINYAN_IDS: readonly string[] = ['paal', 'nifal', 'piel', 'pual', 'hifil', 'hufal', 'hitpael'];
-
-function decode(part: string): string | null {
-  try {
-    return decodeURIComponent(part);
-  } catch {
-    return null;
-  }
-}
-
-export function parseRoute(pathname: string, search: string): Route {
-  const parts = pathname.split('/').filter((p) => p !== '');
-  const dec = parts.map(decode);
-  if (dec.some((p) => p === null)) return { name: 'notFound' };
-  const seg = dec as string[];
-  if (seg.length === 0) return { name: 'home' };
-  if (seg[0] === 'roots' && seg.length <= 2) {
-    if (seg.length === 2 && !LETTERS.includes(seg[1])) return { name: 'notFound' };
-    return { name: 'roots', letter: seg[1] ?? null };
-  }
-  if (seg[0] === 'search' && seg.length === 1) {
-    return { name: 'search', q: new URLSearchParams(search).get('q') ?? '' };
-  }
-  if (seg[0] === 'r' && (seg.length === 2 || seg.length === 4)) {
-    // The Worker's validator: `ד־ב־ר`, pointed and non-NFC spellings give `דבר`; any other character is not a root.
-    const key = parseRootKey(seg[1]);
-    if (key === null) return { name: 'notFound' };
-    if (seg.length === 2) return { name: 'root', key, binyan: null, slug: null, form: null };
-    if (BINYAN_IDS.includes(seg[2])) {
-      const form = new URLSearchParams(search).get('form');
-      const slot = SLOTS.find((s) => s === form) ?? null;
-      return { name: 'root', key, binyan: seg[2] as Binyan, slug: seg[3], form: slot };
-    }
-  }
-  return { name: 'notFound' };
-}
-
 /**
  * The canonical href of a root URL whose path spells the root another way (e.g. `/r/ד־ב־ר`), with the original query
  * string kept as is (a campaign tag, `form`, …); null when the path is already canonical.
@@ -64,7 +19,7 @@ export function parseRoute(pathname: string, search: string): Route {
 export function canonicalRootHref(pathname: string, search: string): string | null {
   const route = parseRoute(pathname, search);
   if (route.name !== 'root') return null;
-  const path = hrefFor({ ...route, form: null });
+  const path = hrefFor({ ...route, form: null }, splitLang(pathname).lang);
   return path === pathname ? null : path + search;
 }
 
@@ -87,7 +42,10 @@ export function pageKey(route: Route): string {
   return hrefFor(route);
 }
 
-export function hrefFor(route: Route): string {
+/** The address of a page in a language. */
+export const hrefFor = (route: Route, lang: Lang = 'en'): string => withLang(lang, plainHref(route));
+
+function plainHref(route: Route): string {
   switch (route.name) {
     case 'home':
       return '/';
@@ -106,11 +64,45 @@ export function hrefFor(route: Route): string {
   }
 }
 
+/**
+ * Where a page load of the English home page goes instead: to the remembered language's home, or null to stay.
+ * Every other address keeps the language it names.
+ */
+export function startHref(pathname: string, search: string, stored: string | null): string | null {
+  return pathname === '/' && (stored === 'uk' || stored === 'ro') ? withLang(stored, '/' + search) : null;
+}
+
+/** Apply `startHref` to the page being loaded; called once, before the first render. */
+export function startLanguage(): void {
+  const { pathname, search, hash } = window.location;
+  const href = startHref(pathname, search, storedLang());
+  if (href === null) return;
+  window.history.replaceState(null, '', href + hash);
+}
+
+/**
+ * A path in another language. `/uk/ro` is no page, and without its prefix it would be Romanian home, not an English
+ * address: English takes it to home.
+ */
+export function switchPath(pathname: string, to: Lang): string {
+  const { path } = splitLang(pathname);
+  return to === 'en' && splitLang(path).lang !== 'en' ? '/' : withLang(to, path);
+}
+
+const currentLang = (): Lang => splitLang(window.location.pathname).lang;
 const current = (): Route => parseRoute(window.location.pathname, window.location.search);
 const currentPath = (): string => window.location.pathname + window.location.search;
 
-export function useRoute(): [Route, Navigate] {
-  const [route, setRoute] = useState<Route>(current);
+export interface Routing {
+  route: Route;
+  lang: Lang;
+  navigate: Navigate;
+  /** Show the same page in another language: same history entry, query, fragment and scroll position. */
+  switchLang: (lang: Lang) => void;
+}
+
+export function useRoute(): Routing {
+  const [{ route, lang }, setShown] = useState<{ route: Route; lang: Lang }>(() => ({ route: current(), lang: currentLang() }));
   // Path + query of the page on screen, to tell a fragment-only popstate from a page change.
   const shown = useRef(currentPath());
   useEffect(() => {
@@ -122,20 +114,29 @@ export function useRoute(): [Route, Navigate] {
       const scroll = popScrollsToTop(shown.current, window.location.pathname, window.location.search);
       shown.current = currentPath();
       if (!scroll) return;
-      setRoute(current());
+      setShown({ route: current(), lang: currentLang() });
       window.scrollTo(0, 0);
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
   const navigate = useCallback<Navigate>((r, opts = {}) => {
-    const href = hrefFor(r);
+    // The address bar names the language on screen, so a navigation started before a switch still lands in the new one.
+    const to = currentLang();
+    const href = hrefFor(r, to);
     const same = href === currentPath();
     if (same || opts.replace) window.history.replaceState(null, '', href);
     else window.history.pushState(null, '', href);
     shown.current = currentPath();
-    setRoute(r);
+    setShown({ route: r, lang: to });
     if (opts.scroll !== false) window.scrollTo(0, 0);
   }, []);
-  return [route, navigate];
+  const switchLang = useCallback((to: Lang) => {
+    storeLang(to);
+    const { pathname, search, hash } = window.location;
+    window.history.replaceState(null, '', switchPath(pathname, to) + search + hash);
+    shown.current = currentPath();
+    setShown({ route: current(), lang: to });
+  }, []);
+  return { route, lang, navigate, switchLang };
 }

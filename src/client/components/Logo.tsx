@@ -14,8 +14,8 @@ export default function Logo() {
           strokeLinecap="round"
         />
       </svg>
-      {/* Below 400px only the mark shows; the name stays for screen readers. */}
-      <span className="sr-only text-lg font-semibold tracking-tight min-[400px]:not-sr-only">Binyanimator</span>
+      {/* Below 480px only the mark shows; the name stays for screen readers. */}
+      <span className="sr-only text-lg font-semibold tracking-tight min-[480px]:not-sr-only">Binyanimator</span>
     </>
   );
 }

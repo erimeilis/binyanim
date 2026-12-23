@@ -10,6 +10,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "sync": "tsx scripts/sync/sync.ts",
+    "meanings:local": "tsx scripts/sync/fill-local.ts",
     "db:migrate:local": "wrangler d1 migrations apply binyanim --local",
     "db:migrate:remote": "wrangler d1 migrations apply binyanim --remote",
     "deploy": "npm run build && wrangler deploy"

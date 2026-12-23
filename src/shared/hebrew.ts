@@ -92,3 +92,6 @@ export function withFinalLetters(word: string): string {
 export function isHebrew(s: string): boolean {
   return /[א-ת]/.test(s);
 }
+
+/** The 22 regular letters, aleph to tav (final forms are not listed). */
+export const LETTERS = [...'אבגדהוזחטיכלמנסעפצקרשת'];

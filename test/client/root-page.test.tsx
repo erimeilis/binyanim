@@ -11,7 +11,8 @@ import Menorah, { Pattern } from '../../src/client/components/Menorah';
 import { parseSlotPerson } from '../../src/client/components/PersonIcon';
 import RootNotes from '../../src/client/components/RootNotes';
 import RootWords, { groupWords, toneOf } from '../../src/client/components/RootWords';
-import { autoRoute } from '../../src/client/components/SearchBox';
+import { shownHits } from '../../src/client/pages/SearchResults';
+import { autoRoute, searchOnScreen } from '../../src/client/components/SearchBox';
 import VerbForms, { tabFollowing } from '../../src/client/components/VerbForms';
 import { slotPattern } from '../../src/client/patternSlots';
 import { AFFIX_BG_SHADE, AFFIX_TEXT, NEUTRAL_TEXT, RADICAL_BORDER, RADICAL_DARK_HEX, RADICAL_DECORATION, RADICAL_HEX, RADICAL_TEXT } from '../../src/client/radicalColors';
@@ -476,6 +477,35 @@ describe('RootPage', () => {
 });
 
 describe('SearchBox auto-navigation', () => {
+  it('asks again when the language was switched while a search was running', async () => {
+    let onScreen: 'en' | 'uk' = 'en';
+    const asked: string[] = [];
+    const search = async (_q: string, l: string = 'en') => {
+      asked.push(l);
+      onScreen = 'uk';
+      return [];
+    };
+    expect(await searchOnScreen('x', () => onScreen, search)).toEqual({ hits: [], lang: 'uk' });
+    expect(asked).toEqual(['en', 'uk']);
+  });
+  it('reports a failed search only when it was in the language on screen', async () => {
+    let onScreen: 'en' | 'uk' = 'en';
+    const search = async (_q: string, l: string = 'en') => {
+      onScreen = 'uk';
+      if (l === 'en') throw new Error('offline');
+      return [];
+    };
+    expect(await searchOnScreen('x', () => onScreen, search)).toEqual({ hits: [], lang: 'uk' });
+    await expect(searchOnScreen('x', () => 'en', search)).rejects.toThrow('offline');
+  });
+  it('keeps results through a language switch, but not "nothing found" or another query', () => {
+    const hits = [hit('דבר')];
+    expect(shownHits({ q: 'a', lang: 'en', hits }, 'a', 'uk')).toBe(hits);
+    expect(shownHits({ q: 'a', lang: 'en', hits: [] }, 'a', 'uk')).toBeNull();
+    expect(shownHits({ q: 'a', lang: 'uk', hits: [] }, 'a', 'uk')).toEqual([]);
+    expect(shownHits({ q: 'a', lang: 'en', hits }, 'b', 'en')).toBeNull();
+    expect(shownHits(null, 'a', 'en')).toBeNull();
+  });
   const hit = (key: string, slot?: SearchHit['matched']['slot']): SearchHit => ({
     key,
     root: key,

@@ -38,7 +38,7 @@ export function emitDataSql(result: BuildResult, version: number, maxStatementsP
   for (const v of result.verbs) {
     const activeId = v.activeRef === null ? 'NULL' : String(idOf(v.activeRef));
     statements.push(
-      `INSERT INTO verbs (version, id, root_key, binyan, voice, slug, active_verb_id, lemma, lemma_plain, translation, translation_words, source_url) VALUES (${version}, ${idOf(v.ref)}, ${sqlString(v.rootKey)}, ${sqlString(v.binyan)}, ${sqlString(v.voice)}, ${sqlString(v.slug)}, ${activeId}, ${sqlString(v.lemma)}, ${sqlString(v.lemmaPlain)}, ${sqlString(v.translation)}, ${sqlString(v.translationWords)}, ${sqlString(v.sourceUrl)});`,
+      `INSERT INTO verbs (version, id, root_key, binyan, voice, slug, active_verb_id, lemma, lemma_plain, translation, translation_words, source_url, translation_uk, translation_ro, translation_words_uk, translation_words_ro) VALUES (${version}, ${idOf(v.ref)}, ${sqlString(v.rootKey)}, ${sqlString(v.binyan)}, ${sqlString(v.voice)}, ${sqlString(v.slug)}, ${activeId}, ${sqlString(v.lemma)}, ${sqlString(v.lemmaPlain)}, ${sqlString(v.translation)}, ${sqlString(v.translationWords)}, ${sqlString(v.sourceUrl)}, ${sqlString(v.meanings.uk)}, ${sqlString(v.meanings.ro)}, ${sqlString(v.meaningWords.uk)}, ${sqlString(v.meaningWords.ro)});`,
     );
   }
   for (const f of result.forms) {
@@ -49,7 +49,7 @@ export function emitDataSql(result: BuildResult, version: number, maxStatementsP
 
   for (const w of words) {
     statements.push(
-      `INSERT INTO words (version, slug, root_key, lemma, translation, pos, gender, pattern, pattern_key, source_url, page_missing) VALUES (${version}, ${sqlString(w.slug)}, ${sqlString(w.rootKey)}, ${sqlString(w.lemma)}, ${sqlString(w.translation)}, ${sqlString(w.pos)}, ${sqlString(w.gender)}, ${sqlString(w.pattern)}, ${sqlString(w.patternKey)}, ${sqlString(w.sourceUrl)}, ${w.pageMissing ? 1 : 0});`,
+      `INSERT INTO words (version, slug, root_key, lemma, translation, pos, gender, pattern, pattern_key, source_url, page_missing, translation_uk, translation_ro) VALUES (${version}, ${sqlString(w.slug)}, ${sqlString(w.rootKey)}, ${sqlString(w.lemma)}, ${sqlString(w.translation)}, ${sqlString(w.pos)}, ${sqlString(w.gender)}, ${sqlString(w.pattern)}, ${sqlString(w.patternKey)}, ${sqlString(w.sourceUrl)}, ${w.pageMissing ? 1 : 0}, ${sqlString(w.meanings.uk)}, ${sqlString(w.meanings.ro)});`,
     );
   }
 

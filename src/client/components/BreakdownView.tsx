@@ -1,13 +1,13 @@
 import { BINYANIM } from '../../../content/binyanim';
-import { SLOT_LABEL } from '../../../content/endings';
-import { changeSentence, HITPAEL_RULE } from '../../../content/rules';
+import { slotLabel } from '../../../content/text';
 import type { Binyan, FormSlot, FormView, RadicalChange, RootNote, Tense } from '../../shared/types';
+import { useDataLang, useText } from '../lang';
 import { isRadical, RADICAL_BORDER, RADICAL_TEXT } from '../radicalColors';
 import FormText, { partClass, partLabel } from './FormText';
 import RootLetters from './RootLetters';
 
 /**
- * English text with Hebrew letters in it: each Hebrew run is isolated (its own dir="rtl" span), so a
+ * Text with Hebrew letters in it: each Hebrew run is isolated (its own dir="rtl" span), so a
  * list such as "ס, ש, צ or ז" keeps its order instead of being reversed as one right-to-left run.
  */
 export function MixedText({ text }: { text: string }) {
@@ -27,17 +27,19 @@ export function MixedText({ text }: { text: string }) {
 }
 
 function ChangeLine({ change, notes, radicals }: { change: RadicalChange; notes: RootNote[]; radicals?: string[] }) {
+  const text = useText();
+  const written = useDataLang();
   const k = change.radical;
   const letter = radicals?.[k - 1];
   const note = change.noteIndex !== null ? notes[change.noteIndex] : undefined;
-  const rule = change.change === 'metathesis' || change.change === 'assimilated' ? HITPAEL_RULE[change.change] : undefined;
+  const rule = change.change === 'metathesis' || change.change === 'assimilated' ? text.hitpael[change.change] : undefined;
   return (
     <li data-change={change.change}>
       {letter && (
         <span
           lang="he"
           className={`mr-1 text-lg ${RADICAL_TEXT[k]} ${change.change === 'dropped' ? 'line-through' : ''}`}
-          title={`root letter ${k}`}
+          title={text.breakdown.part.root(k)}
         >
           {letter}
         </span>
@@ -45,9 +47,9 @@ function ChangeLine({ change, notes, radicals }: { change: RadicalChange; notes:
       {note ? (
         <>
           <span className={`font-medium ${RADICAL_TEXT[k]}`}>
-            <MixedText text={changeSentence(change.change, k)} />
+            <MixedText text={text.change[change.change](k)} />
           </span>{' '}
-          <a href={`#note-${change.noteIndex}`} className="cursor-pointer rounded px-0.5 hover:bg-stone-200 dark:hover:bg-stone-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-600 dark:focus-visible:ring-stone-400">
+          <a href={`#note-${change.noteIndex}`} lang={written.attr(note)} className="cursor-pointer rounded px-0.5 hover:bg-stone-200 dark:hover:bg-stone-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-600 dark:focus-visible:ring-stone-400">
             {note.text}
           </a>
         </>
@@ -57,7 +59,7 @@ function ChangeLine({ change, notes, radicals }: { change: RadicalChange; notes:
         </span>
       ) : (
         <span className={`font-medium ${RADICAL_TEXT[k]}`}>
-          <MixedText text={changeSentence(change.change, k)} />
+          <MixedText text={text.change[change.change](k)} />
         </span>
       )}
     </li>
@@ -74,6 +76,10 @@ export default function BreakdownView({ form, binyan, slot, notes, radicals }: {
   radicals?: string[];
 }) {
   const info = BINYANIM.find((b) => b.id === binyan)!;
+  const text = useText();
+  const bdText = text.breakdown;
+  const name = text.binyan[binyan].name;
+  const label = slotLabel(text, slot);
   const tense = slot.split('.')[0] as Tense;
   const pattern = info.display[tense];
   const bd = form.breakdown;
@@ -85,12 +91,12 @@ export default function BreakdownView({ form, binyan, slot, notes, radicals }: {
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <FormText form={form} className="text-3xl" />
         <span className="text-sm text-stone-600 dark:text-stone-300">
-          {info.name} · {SLOT_LABEL[slot]}
+          {name} · {label}
         </span>
       </div>
 
       {bd ? (
-        <ol dir="rtl" className="flex flex-wrap gap-1.5" aria-label="Parts of the form, right to left">
+        <ol dir="rtl" className="flex flex-wrap gap-1.5" aria-label={bdText.parts}>
           {bd.parts.map((p, i) => (
             <li
               key={i}
@@ -102,50 +108,50 @@ export default function BreakdownView({ form, binyan, slot, notes, radicals }: {
                 {p.text}
               </span>
               <span dir="ltr" className="max-w-20 text-center text-xs leading-tight text-stone-600 dark:text-stone-300">
-                {partLabel(p)}
+                {partLabel(p, text)}
               </span>
             </li>
           ))}
         </ol>
       ) : (
-        <p className="text-stone-600 dark:text-stone-300">No breakdown for this form yet.</p>
+        <p className="text-stone-600 dark:text-stone-300">{bdText.none}</p>
       )}
 
       <ul className="space-y-1 text-sm">
         {radicals && radicals.length > 0 && (
           <li>
-            Root <RootLetters radicals={radicals} className="text-lg" />
+            {bdText.root} <RootLetters radicals={radicals} className="text-lg" />
           </li>
         )}
         <li>
-          {info.name} {tense} pattern: <span className="font-mono">{pattern ?? '—'}</span>
+          {bdText.pattern(name, text.tense[tense])} <span className="font-mono">{pattern ?? '—'}</span>
         </li>
         {bd && (
           <li>
             {prefix || suffix ? (
               <>
-                {SLOT_LABEL[slot]}:{' '}
+                {label}:{' '}
                 {prefix && (
                   <>
-                    prefix{' '}
+                    {bdText.prefix}{' '}
                     <span lang="he" dir="rtl" className="text-lg">
                       {prefix}־
                     </span>
                   </>
                 )}
-                {prefix && suffix && ' and '}
+                {prefix && suffix && ` ${bdText.and} `}
                 {suffix && (
                   <>
-                    ending{' '}
+                    {bdText.ending}{' '}
                     <span lang="he" dir="rtl" className="text-lg">
                       ־{suffix}
                     </span>
                   </>
                 )}
-                , the same letters in all seven binyanim.
+                {bdText.sameLetters}
               </>
             ) : (
-              <>{SLOT_LABEL[slot]}: no prefix or ending; the form is the pattern alone.</>
+              <>{label}: {bdText.noAffix}</>
             )}
           </li>
         )}

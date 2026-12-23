@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useLang } from '../lang';
 import { hrefFor, type Route } from '../router';
 
 export default function Link({ to, navigate, className, lang, current, children }: {
@@ -10,10 +11,11 @@ export default function Link({ to, navigate, className, lang, current, children 
   current?: boolean;
   children: ReactNode;
 }) {
+  const siteLang = useLang();
   return (
     <a
       aria-current={current ? 'true' : undefined}
-      href={hrefFor(to)}
+      href={hrefFor(to, siteLang)}
       className={className}
       lang={lang}
       onClick={(e) => {
