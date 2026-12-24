@@ -4,7 +4,8 @@ import { DataLangProvider, useDataLang, useLang, useText } from '../lang';
 import Link from '../components/Link';
 import SearchBox from '../components/SearchBox';
 import type { Lang } from '../../shared/lang';
-import type { Route } from '../router';
+import { requestReveal } from '../reveal';
+import { hrefFor, type Route } from '../router';
 import type { SearchHit } from '../../shared/types';
 import { listMeaning } from '../../shared/listMeaning';
 
@@ -20,26 +21,33 @@ export function shownHits(loaded: LoadedHits | null, q: string, lang: Lang): Sea
   return loaded.hits;
 }
 
+/** One entry per hit; the link in it covers the whole entry, so all of it can be pressed. */
 function HitList({ hits, navigate }: { hits: SearchHit[]; navigate?: (r: Route) => void }) {
   const text = useText();
+  const lang = useLang();
   const written = useDataLang();
+  // Like a search that opens its only root: a matched form is brought into view.
+  const open = navigate && ((to: Route) => {
+    navigate(to);
+    if (to.name === 'root' && to.form) requestReveal(hrefFor(to, lang));
+  });
   return (
-    <ul className="space-y-2">
+    <ul className="entries pt-4">
       {hits.map((h) => (
-        <li key={h.verbId} className="rounded-xl bg-stone-100 p-3 dark:bg-stone-800/80">
-          <Link to={{ name: 'root', key: h.key, binyan: h.binyan, slug: h.slug, form: h.matched.slot ?? null }} navigate={navigate} className="cursor-pointer rounded px-0.5 hover:bg-stone-200 dark:hover:bg-stone-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-600 dark:focus-visible:ring-stone-400">
-            <span className="text-xl" dir="rtl" lang="he">
+        <li key={h.verbId} className="relative transition-colors hover:text-lit has-focus-visible:text-lit">
+          <Link to={{ name: 'root', key: h.key, binyan: h.binyan, slug: h.slug, form: h.matched.slot ?? null }} navigate={open} className="after:absolute after:inset-0 focus-visible:underline focus-visible:outline-none">
+            <span className="text-[1.55rem] leading-snug" dir="rtl" lang="he">
               {h.lemma}
             </span>
           </Link>
-          <span className="text-sm text-stone-600 dark:text-stone-300">
+          <span className="text-sm text-muted">
             {' '}
             · {text.binyan[h.binyan].name} · {text.search.root}{' '}
             <span className="text-lg" dir="rtl" lang="he">
               {h.root}
             </span>
           </span>
-          {h.translation && <div lang={written.attr(h)} className="text-sm">{listMeaning(h.translation, written.of(h))}</div>}
+          {h.translation && <div lang={written.attr(h)} className="leading-snug">{listMeaning(h.translation, written.of(h))}</div>}
         </li>
       ))}
     </ul>
@@ -88,18 +96,18 @@ export default function SearchResults({ q, navigate, initialHits, onResults, onD
     <div className="space-y-4">
       {!q.trim() && (
         <>
-          <h1 className="text-2xl font-bold">{text.search.label}</h1>
+          <h1 className="page-title">{text.search.label}</h1>
           <p>{text.search.intro}</p>
           <SearchBox navigate={navigate} onResults={onResults} onDone={onDone} />
         </>
       )}
       {q.trim() && (
-        <h1 className="text-2xl font-bold">
+        <h1 className="page-title">
           {text.search.resultsFor} {text.search.quotes[0]}<bdi className="font-normal [overflow-wrap:anywhere]">{q}</bdi>{text.search.quotes[1]}
         </h1>
       )}
       {q.trim() && hits === null && !error && <p role="status">{text.search.searching}</p>}
-      {error && <p role="alert" className="text-red-700 dark:text-red-300">{text.search.failed}</p>}
+      {error && <p role="alert" className="text-danger">{text.search.failed}</p>}
       {hits && hits.length === 0 && <p>{text.search.none}</p>}
       {hits && hits.length > 0 && (
         <DataLangProvider lang={loaded!.lang}>

@@ -22,3 +22,9 @@ export function menorahLayout(height: number): ArmLayout[] {
   const step = height / ARMS.length;
   return ARMS.map((arm, i) => ({ ...arm, y: step * (i + 0.5) }));
 }
+
+/** The menorah zone a binyan is drawn in: Hitpa'el, the stem, stands between the passive and the active arms. */
+export function zoneOf(binyan: Binyan): 'passive' | 'middle' | 'active' {
+  const arm = ARMS.find((a) => a.binyan === binyan)!;
+  return arm.arc === 'stem' ? 'middle' : arm.zone;
+}

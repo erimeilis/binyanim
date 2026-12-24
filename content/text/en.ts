@@ -22,7 +22,7 @@ export const en: Text = {
   },
   description: 'How Hebrew verb forms are built: root, binyan pattern, and tense and person ending.',
   nav: { primary: 'Primary', browse: 'Browse', browseNoun: 'roots', language: 'Language' },
-  theme: { system: 'System', light: 'Light', dark: 'Dark', label: (now, next) => `Theme: ${now}. Switch to ${next}` },
+  theme: { light: 'Light', dark: 'Dark', label: (now, next) => `Theme: ${now}. Switch to ${next}` },
   search: {
     label: 'Search',
     site: 'Site search',

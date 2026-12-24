@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { fetchRoot } from '../api';
 import type { Lang } from '../../shared/lang';
 import { DataLangProvider, useLang, useText } from '../lang';
@@ -7,10 +7,11 @@ import RootLetters from '../components/RootLetters';
 import RootNotes from '../components/RootNotes';
 import RootWords from '../components/RootWords';
 import Link from '../components/Link';
-import { REVEAL_EVENT, revealHref } from '../reveal';
+import { REVEAL_EVENT, dropReveal, pendingReveal, scrollToTop, showOpenForm, showTop } from '../reveal';
 import VerbForms from '../components/VerbForms';
 import { hrefFor, type Navigate, type Route } from '../router';
 import type { FormSlot, RootView } from '../../shared/types';
+import { zoneOf } from '../components/menorahLayout';
 
 type RootRoute = Extract<Route, { name: 'root' }>;
 
@@ -24,10 +25,10 @@ export function RootNotFound({ navigate }: { navigate?: Navigate }) {
   const text = useText().root.missing;
   return (
     <div className="space-y-3">
-      <h1 className="text-2xl font-bold">{text.heading}</h1>
+      <h1 className="page-title">{text.heading}</h1>
       <p>
         {text.text}{' '}
-        <Link to={{ name: 'roots', letter: null }} navigate={navigate} className="underline">
+        <Link to={{ name: 'roots', letter: null }} navigate={navigate} className="text-link">
           {text.link}
         </Link>
         {text.after}
@@ -40,18 +41,18 @@ function RootHeading({ root }: { root: RootView }) {
   const text = useText();
   const filled = new Set(root.verbs.map((v) => v.binyan)).size;
   return (
-    <header className="space-y-1">
-      <h1 className="text-4xl font-bold" dir="rtl" lang="he">
+    <header className="flex flex-wrap items-baseline gap-x-6">
+      <h1 className="large-letters text-[2.75rem] leading-tight font-medium" dir="rtl" lang="he">
         {root.radicals.length > 0 ? <RootLetters radicals={root.radicals} /> : root.root}
       </h1>
-      <p className="text-sm text-stone-600 dark:text-stone-300">
+      <p className="text-muted">
         {text.root.inBinyanim(filled)}
       </p>
     </header>
   );
 }
 
-/** The menorah for one root: notes, arms with the root's verbs, and the opened verb's forms (below on a phone, beside from md up). */
+/** One root: its menorah with the root's verbs, its letters, notes and the opened verb's forms (beside the menorah on a wide screen, else around it), and its words below. */
 export default function RootPage({ route, initial, navigate }: {
   route: RootRoute;
   /** The root's data when it is already at hand (inlined by the Worker); otherwise it is fetched. */
@@ -91,59 +92,72 @@ export default function RootPage({ route, initial, navigate }: {
     document.title = title;
   }, [title]);
 
-  // Scroll the forms into view after a verb is picked on a narrow screen (they open below the menorah).
+  // The whole page takes the colour of the chosen verb's zone: tabs, focus lines and the open form (--lit in styles.css).
+  const zone = current && route.binyan && current.verbs.some((v) => v.binyan === route.binyan && v.slug === route.slug) ? zoneOf(route.binyan) : null;
+  useLayoutEffect(() => {
+    if (!zone) return;
+    document.documentElement.dataset.zone = zone;
+    return () => {
+      delete document.documentElement.dataset.zone;
+    };
+  }, [zone]);
+
+  // After a verb is picked, bring its forms into view: always on a narrow screen (they open below the menorah), beside
+  // the menorah only when their top is off screen.
   const formsRef = useRef<HTMLDivElement>(null);
   const picked = useRef(false);
   useEffect(() => {
     if (!picked.current) return;
     picked.current = false;
-    if (window.matchMedia('(max-width: 767px)').matches) formsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const panel = formsRef.current;
+    if (!panel) return;
+    if (window.matchMedia('(max-width: 75rem)').matches) scrollToTop(panel);
+    else showTop(panel);
   }, [route.binyan, route.slug]);
 
-  // A same-root search asks to see its match: the opened form, or the verb panel when no form matched, scrolls into
+  // Side by side, a tapped form's breakdown opens below both columns: bring it into view with its form.
+  const tapped = useRef(false);
+  useEffect(() => {
+    if (!tapped.current) return;
+    tapped.current = false;
+    if (formsRef.current) showOpenForm(formsRef.current, 'breakdown');
+  }, [route.form]);
+
+  // A search asks to see its match: the opened form, or the verb panel when no form matched, scrolls into
   // view if it is off screen (the sticky header is accounted for by scroll-padding). Taps never send this.
   // The request waits while the root is still loading: it runs once the forms panel has rendered.
-  const [revealAsked, setRevealAsked] = useState(0);
-  // The exact address a reveal was asked for: any other selection by the time it would run (Back, a tap, another
-  // search) drops the request.
-  const revealPending = useRef<string | null>(null);
+  const [, setRevealAsked] = useState(0);
   useEffect(() => {
-    const ask = (event: Event) => {
-      revealPending.current = revealHref(event);
-      setRevealAsked((n) => n + 1);
-    };
+    const ask = () => setRevealAsked((n) => n + 1);
     window.addEventListener(REVEAL_EVENT, ask);
     return () => window.removeEventListener(REVEAL_EVENT, ask);
   }, []);
   useEffect(() => {
-    if (revealPending.current === null) return;
-    if (revealPending.current !== hrefFor(route, lang)) {
-      revealPending.current = null;
+    const asked = pendingReveal();
+    if (asked === null) return;
+    if (asked !== hrefFor(route, lang)) {
+      dropReveal();
       return;
     }
     const panel = formsRef.current;
     if (!panel) return; // not rendered yet (data loading): stay pending
-    const asked = revealPending.current;
-    revealPending.current = null;
+    dropReveal();
     requestAnimationFrame(() => {
       // The selection may have changed before this frame (a tap, Back): then the request is stale.
       if (window.location.pathname + window.location.search !== asked) return;
-      const target = panel.querySelector<HTMLElement>('[aria-expanded="true"]') ?? panel;
-      const r = target.getBoundingClientRect();
-      const headerBottom = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
-      // A form must be wholly visible; for the panel fallback seeing its top is enough.
-      const hidden = target === panel ? r.top < headerBottom || r.top > window.innerHeight - 40 : r.top < headerBottom || r.bottom > window.innerHeight;
-      if (hidden) {
-        target.scrollIntoView({ behavior: 'smooth', block: target === panel ? 'start' : 'center' });
-      }
+      if (showOpenForm(panel, 'form')) return;
+      // No form matched: seeing the top of the panel is enough.
+      showTop(panel);
     });
   });
 
-  const failure = error && <p role="alert" className="text-red-700 dark:text-red-300">{text.root.failed}</p>;
+  const failure = error && <p role="alert" className="text-danger">{text.root.failed}</p>;
   if (current === undefined) return failure || <p role="status">{text.loading}</p>;
   if (current === null) return <RootNotFound navigate={navigate} />;
 
   const root = current;
+  // A root from a Worker before words (inlined or fetched; an open tab can outlive a rollback) has none.
+  const words = root.words ?? [];
   const verb = route.binyan && route.slug ? root.verbs.find((v) => v.binyan === route.binyan && v.slug === route.slug) : undefined;
   const form = verb && route.form ? verb.forms.find((f) => f.slot === route.form) : undefined;
   const highlight = (form?.breakdown?.changes ?? []).flatMap((c) => (c.noteIndex === null ? [] : [c.noteIndex]));
@@ -153,31 +167,30 @@ export default function RootPage({ route, initial, navigate }: {
     picked.current = v.binyan !== route.binyan || v.slug !== route.slug;
     navigate?.({ name: 'root', key: route.key, binyan: v.binyan, slug: v.slug, form: null }, { scroll: false });
   };
-  const tapForm = (slot: FormSlot) =>
+  const tapForm = (slot: FormSlot) => {
+    tapped.current = route.form !== slot;
     navigate?.({ ...route, form: route.form === slot ? null : slot }, { replace: true, scroll: false });
+  };
   const closeForm = () => navigate?.({ ...route, form: null }, { replace: true, scroll: false });
 
   return (
     <DataLangProvider lang={loaded.lang}>
-      <div className="space-y-6">
-        {failure}
-        <RootHeading root={root} />
-        <RootNotes notes={root.notes} highlight={highlight} />
-        <div className="space-y-6 md:grid md:grid-cols-2 md:items-start md:gap-6 md:space-y-0">
-          <Menorah root={root} selected={verb ? { binyan: verb.binyan, slug: verb.slug } : null} onSelect={select} />
-          <div ref={formsRef} className="min-w-0 scroll-mt-4">
-            {verb ? (
-              <VerbForms verb={verb} selected={form ? form.slot : null} onFormTap={tapForm} onFormClose={closeForm} notes={root.notes} radicals={root.radicals} />
-            ) : route.binyan ? (
-              <p className="text-stone-600 dark:text-stone-300">{text.root.verbNotHere}</p>
-            ) : (
-              <p className="text-stone-600 dark:text-stone-300">{text.root.tapVerb}</p>
-            )}
-          </div>
+      {failure}
+      <div className={verb ? 'cols cols-open' : 'cols'}>
+        <div className="lg:pt-4">
+          <RootHeading root={root} />
+          <RootNotes notes={root.notes} highlight={highlight} />
         </div>
-        {/* A root from a Worker before words (inlined or fetched; an open tab can outlive a rollback) has none. */}
-        <RootWords words={root.words ?? []} />
+        <Menorah root={root} selected={verb ? { binyan: verb.binyan, slug: verb.slug } : null} onSelect={select} />
+        <div ref={formsRef} tabIndex={-1} className="forms-panel min-w-0">
+          {verb ? (
+            <VerbForms verb={verb} selected={form ? form.slot : null} onFormTap={tapForm} onFormClose={closeForm} notes={root.notes} radicals={root.radicals} />
+          ) : (
+            <p className="text-muted">{route.binyan ? text.root.verbNotHere : text.root.tapVerb}</p>
+          )}
+        </div>
       </div>
+      <RootWords words={words} />
     </DataLangProvider>
   );
 }

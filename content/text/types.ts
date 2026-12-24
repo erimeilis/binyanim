@@ -20,9 +20,9 @@ export interface Text {
   };
   /** The description of every page but a root's, for search engines and link previews. */
   description: string;
-  /** The roots link reads `browse` + `browseNoun`; under 480px only the noun, capitalized. */
+  /** The roots link reads `browse` + `browseNoun`; under 35rem only the noun, capitalized. */
   nav: { primary: string; browse: string; browseNoun: string; language: string };
-  theme: { system: string; light: string; dark: string; label: (now: string, next: string) => string };
+  theme: { light: string; dark: string; label: (now: string, next: string) => string };
   search: {
     label: string; site: string; close: string; clear: string; placeholder: string; searching: string; failed: string;
     intro: string; resultsFor: string; quotes: readonly [string, string]; none: string; root: string;

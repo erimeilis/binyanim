@@ -64,7 +64,7 @@ const withWindow = (pathname: string, search: string, run: () => void) => {
 
 it('the English-text check does find English', () => {
   const english = leaks('uk', inLang('en', <RootPage route={route} initial={root('en')} />));
-  for (const v of ['Words with this root', 'Nouns', 'How this root behaves', 'Tap a form to see how it is built.', 'Passive', 'root letter 1', 'Infinitive']) expect(english).toContain(v);
+  for (const v of ['Words with this root', 'Nouns', 'How this root behaves', 'Passive', 'root letter 1', 'Infinitive']) expect(english).toContain(v);
 });
 
 describe.each(['uk', 'ro'] as const)('pages in %s', (lang) => {
@@ -124,9 +124,9 @@ describe('meaning lines', () => {
   it('keep the language of the data they came with when the page is in another', () => {
     const old = (node: ReactNode, data: Lang, page: Lang) => inLang(page, <DataLangProvider lang={data}>{node}</DataLangProvider>);
     const words = (t: string): WordView[] => [{ ...root('en').words[0], translation: t }];
-    expect(old(<RootWords words={words('speech')} />, 'en', 'ro')).toContain('<p lang="en" class="text-sm">speech</p>');
-    expect(old(<RootWords words={words('vorbire')} />, 'ro', 'en')).toContain('<p lang="ro" class="text-sm">vorbire</p>');
-    expect(old(<RootWords words={words('vorbire')} />, 'ro', 'ro')).toContain('<p class="text-sm">vorbire</p>');
+    expect(old(<RootWords words={words('speech')} />, 'en', 'ro')).toContain('<p lang="en">speech</p>');
+    expect(old(<RootWords words={words('vorbire')} />, 'ro', 'en')).toContain('<p lang="ro">vorbire</p>');
+    expect(old(<RootWords words={words('vorbire')} />, 'ro', 'ro')).toContain('<p>vorbire</p>');
     expect(old(<RootNotes notes={[{ text: 'Note', radical: null }]} highlight={[]} />, 'en', 'uk')).toContain('<span lang="en">Note</span>');
     const form: FormView = { slot: 'past.1s', form: 'א', everyday: 'א', breakdown: { parts: [], changes: [{ radical: 1, change: 'dropped', noteIndex: 0 }] } };
     const view = <BreakdownView form={form} binyan="piel" slot="past.1s" notes={[{ text: 'Note', radical: 1 }]} />;
@@ -140,8 +140,8 @@ describe('meaning lines', () => {
   });
   it('mark an English fallback as English and shorten it as English', () => {
     const hit = { key: 'דבר', root: 'ד־ב־ר', binyan: 'piel', verbId: 1, slug: 's', lemma: 'ל', translation: 'to speak', matched: { kind: 'translation' } } as const;
-    expect(inLang('uk', <SearchResults q="x" initialHits={[{ ...hit, english: true }]} />)).toContain('<div lang="en" class="text-sm">speak</div>');
-    expect(inLang('uk', <SearchResults q="x" initialHits={[{ ...hit, translation: 'говорити' }]} />)).toContain('<div class="text-sm">говорити</div>');
+    expect(inLang('uk', <SearchResults q="x" initialHits={[{ ...hit, english: true }]} />)).toContain('<div lang="en" class="leading-snug">speak</div>');
+    expect(inLang('uk', <SearchResults q="x" initialHits={[{ ...hit, translation: 'говорити' }]} />)).toContain('<div class="leading-snug">говорити</div>');
   });
   it('strip "to" only in English', () => {
     expect(listMeaning('to write; to note')).toBe('write; note');

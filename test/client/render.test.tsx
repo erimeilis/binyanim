@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import App from '../../src/client/App';
@@ -42,12 +43,15 @@ describe('render', () => {
     expect(html).toContain('Verb forms from Pealim (');
     expect(html).toContain('href="https://www.pealim.com"');
   });
-  it('SearchBox offers its own clear button only when there is text, and a solid focus ring', () => {
+  it('SearchBox offers its own clear button only when there is text, and a line that lights up in use', () => {
     expect(renderToString(<SearchBox />)).not.toContain('aria-label="Clear search"');
     const filled = renderToString(<SearchBox initial="כתב" />);
     expect(filled).toContain('aria-label="Clear search"');
-    expect(filled).toContain('focus-visible:ring-sky-700');
-    expect(filled).not.toMatch(/ring-sky-\d+\/\d+/);
+    // The field and its clear button are controls: their focus line is the one rule in styles.css.
+    expect(filled).toMatch(/<div class="control field/);
+    // A label may hold one control only: it wraps the icon, not the clear button.
+    expect(filled).toMatch(/<label for="[^"]+"><svg[^>]*>.*?<\/svg><\/label><input/);
+    expect(readFileSync('src/client/styles.css', 'utf8')).toMatch(/\.control:has\(input:focus\)::after \{\s*background: var\(--lit\);/);
   });
   it('SearchBox has an auto-direction input', () => {
     const html = renderToString(<SearchBox />);
@@ -66,7 +70,7 @@ describe('render', () => {
     expect(html).toContain('ים');
   });
   it('an empty search page shows its own search box and the header shows none', () => {
-    vi.stubGlobal('window', { location: { pathname: '/search', search: '?q=%20' } });
+    vi.stubGlobal('window', { location: { pathname: '/search', search: '?q=%20' }, matchMedia: () => ({ matches: false }) });
     try {
       const html = renderToString(<App />);
       const header = /<header[^>]*>(.*?)<\/header>/s.exec(html)![1];
@@ -78,25 +82,21 @@ describe('render', () => {
     }
   });
   it.each(['/', '/roots'])('renders the header and route-appropriate search on %s', (pathname) => {
-    vi.stubGlobal('window', { location: { pathname, search: '' } });
+    vi.stubGlobal('window', { location: { pathname, search: '' }, matchMedia: () => ({ matches: false }) });
     try {
       const html = renderToString(<App />);
       const header = /<header[^>]*>(.*?)<\/header>/s.exec(html)![1];
       expect(header).toMatch(/<a[^>]*href="\/"[^>]*><svg[^>]*>.*?<\/svg><span[^>]*>Binyanimator<\/span><\/a>/s);
-      // "Browse roots", shortened to "Roots" under 480px by hiding "Browse ".
-      expect(header).toMatch(/<nav[^>]*>.*?<a[^>]*href="\/roots"[^>]*><span><span class="hidden min-\[480px\]:inline">Browse <\/span><span[^>]*>roots<\/span><\/span><\/a>/s);
-      if (pathname === '/') {
-        expect(header).not.toContain('type="search"');
-        expect(html).toMatch(/<main[^>]*>.*?type="search"/s);
-      } else {
-        expect(header).toMatch(/<input[^>]*type="search"[^>]*dir="auto"[^>]*aria-label="Search"/);
-        // Focus follows what you see: logo, search (phone button, then field), Browse roots, theme.
-        const at = (s: string) => header.indexOf(s);
-        expect(at('href="/"')).toBeLessThan(at('aria-label="Search" aria-expanded'));
-        expect(at('aria-label="Search" aria-expanded')).toBeLessThan(at('type="search"'));
-        expect(at('type="search"')).toBeLessThan(at('href="/roots"'));
-        expect(at('href="/roots"')).toBeLessThan(at('aria-label="Theme'));
-      }
+      // "Browse roots", shortened to "Roots" under 35rem by hiding "Browse ".
+      expect(header).toMatch(/<nav[^>]*>.*?<a[^>]*href="\/roots"[^>]*><span class="truncate"><span class="hidden min-\[35rem\]:inline">Browse <\/span><span[^>]*>roots<\/span><\/span><\/a>/s);
+      expect(header).toMatch(/<input[^>]*type="search"[^>]*dir="auto"[^>]*aria-label="Search"/);
+      // Focus follows what you see: logo, Browse roots, search, language, theme.
+      const order = ['href="/"', 'href="/roots"', 'type="search"', 'name="lang"', 'aria-label="Theme'].map((s) => header.indexOf(s));
+      expect(order).toEqual([...order].sort((a, b) => a - b));
+      expect(order[0]).toBeGreaterThan(-1);
+      // A phone opens the header field with a button; Home has its own field on the page instead, hidden once the header shows one.
+      expect(header.includes('aria-label="Search" aria-expanded')).toBe(pathname !== '/');
+      expect(/<main[^>]*>.*?<div class="md:hidden"><form/s.test(html)).toBe(pathname === '/');
     } finally {
       vi.unstubAllGlobals();
     }

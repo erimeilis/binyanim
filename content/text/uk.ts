@@ -22,7 +22,7 @@ export const uk: Text = {
   },
   description: 'Як утворюються форми івритських дієслів: корінь, модель біньяну та закінчення часу й особи.',
   nav: { primary: 'Головне меню', browse: 'Усі', browseNoun: 'корені', language: 'Мова' },
-  theme: { system: 'як у системі', light: 'світла', dark: 'темна', label: (now, next) => `Тема: ${now}. Змінити на: ${next}` },
+  theme: { light: 'світла', dark: 'темна', label: (now, next) => `Тема: ${now}. Змінити на: ${next}` },
   search: {
     label: 'Пошук',
     site: 'Пошук на сайті',

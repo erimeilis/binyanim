@@ -21,7 +21,7 @@ export const ro: Text = {
   },
   description: 'Cum se construiesc formele verbelor ebraice: rădăcina, tiparul binyanului și terminația de timp și persoană.',
   nav: { primary: 'Meniu principal', browse: 'Toate', browseNoun: 'rădăcinile', language: 'Limba' },
-  theme: { system: 'ca în sistem', light: 'luminoasă', dark: 'întunecată', label: (now, next) => `Tema: ${now}. Schimbați în: ${next}` },
+  theme: { light: 'luminoasă', dark: 'întunecată', label: (now, next) => `Tema: ${now}. Schimbați în: ${next}` },
   search: {
     label: 'Căutare',
     site: 'Căutare pe site',

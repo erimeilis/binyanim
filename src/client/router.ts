@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { splitLang, withLang, type Lang } from '../shared/lang';
 import { storedLang, storeLang } from './langChoice';
+import { dropReveal } from './reveal';
 import { parseRoute, type Route } from '../shared/route';
 
 export { parseRoute, type Route };
@@ -111,6 +112,7 @@ export function useRoute(): Routing {
     if (canonical !== null) window.history.replaceState(null, '', canonical + window.location.hash);
     shown.current = currentPath();
     const onPop = () => {
+      dropReveal();
       const scroll = popScrollsToTop(shown.current, window.location.pathname, window.location.search);
       shown.current = currentPath();
       if (!scroll) return;
@@ -121,6 +123,7 @@ export function useRoute(): Routing {
     return () => window.removeEventListener('popstate', onPop);
   }, []);
   const navigate = useCallback<Navigate>((r, opts = {}) => {
+    dropReveal();
     // The address bar names the language on screen, so a navigation started before a switch still lands in the new one.
     const to = currentLang();
     const href = hrefFor(r, to);

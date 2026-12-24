@@ -2,8 +2,8 @@ import { BINYANIM } from '../../../content/binyanim';
 import { slotLabel } from '../../../content/text';
 import type { Binyan, FormSlot, FormView, RadicalChange, RootNote, Tense } from '../../shared/types';
 import { useDataLang, useText } from '../lang';
-import { isRadical, RADICAL_BORDER, RADICAL_TEXT } from '../radicalColors';
-import FormText, { partClass, partLabel } from './FormText';
+import { RADICAL_TEXT } from '../radicalColors';
+import { partClass, partLabel } from './FormText';
 import RootLetters from './RootLetters';
 
 /**
@@ -49,7 +49,7 @@ function ChangeLine({ change, notes, radicals }: { change: RadicalChange; notes:
           <span className={`font-medium ${RADICAL_TEXT[k]}`}>
             <MixedText text={text.change[change.change](k)} />
           </span>{' '}
-          <a href={`#note-${change.noteIndex}`} lang={written.attr(note)} className="cursor-pointer rounded px-0.5 hover:bg-stone-200 dark:hover:bg-stone-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-600 dark:focus-visible:ring-stone-400">
+          <a href={`#note-${change.noteIndex}`} lang={written.attr(note)} className="text-link">
             {note.text}
           </a>
         </>
@@ -87,44 +87,32 @@ export default function BreakdownView({ form, binyan, slot, notes, radicals }: {
   const suffix = bd?.parts.filter((p) => p.kind === 'suffix').map((p) => p.text).join('') ?? '';
 
   return (
-    <div data-breakdown={slot} className="space-y-3 rounded-lg border border-stone-300 dark:border-stone-600 bg-white dark:bg-stone-900 p-3 text-left">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <FormText form={form} className="text-3xl" />
-        <span className="text-sm text-stone-600 dark:text-stone-300">
-          {name} · {label}
-        </span>
-      </div>
-
+    <div data-breakdown={slot} className="space-y-5 pt-6 pb-4">
       {bd ? (
-        <ol dir="rtl" className="flex flex-wrap gap-1.5" aria-label={bdText.parts}>
+        <ol dir="rtl" className="large-letters flex w-fit flex-wrap gap-x-9 gap-y-3 max-sm:gap-x-4" aria-label={bdText.parts}>
           {bd.parts.map((p, i) => (
-            <li
-              key={i}
-              className={`flex min-w-12 flex-col items-center rounded border px-2 py-1 ${
-                isRadical(p.radical) ? `${RADICAL_BORDER[p.radical]} ${p.kind === 'pattern' ? 'border-dashed' : ''}` : 'border-stone-300 dark:border-stone-600'
-              }`}
-            >
-              <span lang="he" className={`text-2xl ${partClass(p)}`} data-radical={p.radical}>
+            <li key={i} className="flex flex-col items-center">
+              <span lang="he" className={['text-[2rem] leading-snug', partClass(p)].filter(Boolean).join(' ')} data-radical={p.radical}>
                 {p.text}
               </span>
-              <span dir="ltr" className="max-w-20 text-center text-xs leading-tight text-stone-600 dark:text-stone-300">
+              <small dir="ltr" className="max-w-28 text-center text-sm leading-tight text-muted">
                 {partLabel(p, text)}
-              </span>
+              </small>
             </li>
           ))}
         </ol>
       ) : (
-        <p className="text-stone-600 dark:text-stone-300">{bdText.none}</p>
+        <p className="text-muted">{bdText.none}</p>
       )}
 
-      <ul className="space-y-1 text-sm">
+      <ul className="max-w-[68ch] space-y-1 text-[0.9375rem] text-muted">
         {radicals && radicals.length > 0 && (
           <li>
             {bdText.root} <RootLetters radicals={radicals} className="text-lg" />
           </li>
         )}
         <li>
-          {bdText.pattern(name, text.tense[tense])} <span className="font-mono">{pattern ?? '—'}</span>
+          {bdText.pattern(name, text.tense[tense])} <span className="text-ink">{pattern ?? '—'}</span>
         </li>
         {bd && (
           <li>

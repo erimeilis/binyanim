@@ -1,19 +1,18 @@
 import { TEXT, type Text } from '../../../content/text';
 import type { BreakdownPart, FormView } from '../../shared/types';
 import { useText } from '../lang';
-import { AFFIX_TEXT, isRadical, NEUTRAL_TEXT, RADICAL_DECORATION, RADICAL_TEXT } from '../radicalColors';
+import { isRadical, RADICAL_TEXT } from '../radicalColors';
 
 /**
- * Classes for one part: root letters in their colour, a vowel letter standing for a root letter
- * dashed-underlined in it, prefixes and endings dark on a tint chip (never underlined), pattern letters neutral.
+ * Class for one part: root letters in their colour, a vowel letter standing for a root letter dashed-underlined in
+ * it; prefixes, endings and pattern letters in the plain text colour.
  */
-export function partClass(p: BreakdownPart): string {
+export function partClass(p: BreakdownPart): string | undefined {
   if (p.kind === 'root' && isRadical(p.radical)) return RADICAL_TEXT[p.radical];
   if (p.kind === 'pattern' && isRadical(p.radical)) {
-    return `${RADICAL_TEXT[p.radical]} underline decoration-dashed decoration-2 underline-offset-4 ${RADICAL_DECORATION[p.radical]}`;
+    return `${RADICAL_TEXT[p.radical]} underline decoration-current decoration-dashed decoration-1 underline-offset-6`;
   }
-  if (p.kind === 'prefix' || p.kind === 'suffix') return AFFIX_TEXT;
-  return NEUTRAL_TEXT;
+  return undefined;
 }
 
 /** Hover title naming what a part is (colour is never the only cue). */
