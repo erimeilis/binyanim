@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import { buildRows, type PealimEntry } from '../../scripts/sync/build-rows';
-import { ACTIVE_VERSION_SQL, emitDataSql, emitPageCacheSql, emitSwapSql, sqlString } from '../../scripts/sync/emit-sql';
+import { ACTIVE_VERSION_SQL, emitDataSql, emitPageCacheSql, emitSwapSql, emitWordPageCacheSql, emitWordPageMissingSql, sqlString } from '../../scripts/sync/emit-sql';
+import { fixtureWords } from '../helpers/fixtureWords';
 import { parsePealimPage } from '../../scripts/sync/pealim-page';
 import { migrate } from '../helpers/migrate';
 
@@ -130,5 +131,41 @@ describe('emitPageCacheSql', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ slug: '2-ledaber', binyan: 'piel', fetched_at: 2000 });
     expect(JSON.parse(rows[0].everyday)).toEqual(page.everyday);
+  });
+});
+
+describe('plurals', () => {
+  it('stores each word with its plural', () => {
+    const db = freshDb();
+    for (const f of emitDataSql(result, 1, 500, fixtureWords(result))) db.exec(f);
+    const words = fixtureWords(result);
+    const stored = db.prepare('SELECT slug, plural FROM words ORDER BY slug').all();
+    expect(stored).toEqual(words.map((w) => ({ slug: w.slug, plural: w.plural })).sort((x, y) => (x.slug < y.slug ? -1 : 1)));
+    expect(stored).toContainEqual({ slug: '6000-dibur', plural: 'דִּבּוּרִים' });
+  });
+  it('stores a word without a plural as NULL', () => {
+    const db = freshDb();
+    const [word] = fixtureWords(result);
+    for (const f of emitDataSql(result, 1, 500, [{ ...word, plural: null }])) db.exec(f);
+    expect(db.prepare('SELECT plural FROM words').all()).toEqual([{ plural: null }]);
+  });
+  it('caches a word page with its plural, marked as read', () => {
+    const db = freshDb();
+    db.exec(emitWordPageCacheSql('a', { pos: 'noun', gender: 'masculine', pattern: 'kitlon', patternKey: 'qitlon', plural: "חַלּוֹנוֹת" }, 1000));
+    db.exec(emitWordPageCacheSql('b', { pos: 'noun', gender: 'feminine', pattern: null, patternKey: null, plural: null }, 1000));
+    expect(db.prepare('SELECT slug, plural, plural_read FROM pealim_word_pages ORDER BY slug').all()).toEqual([
+      { slug: 'a', plural: 'חַלּוֹנוֹת', plural_read: 1 },
+      { slug: 'b', plural: null, plural_read: 1 },
+    ]);
+  });
+  it('marks a missing page as read too', () => {
+    const db = freshDb();
+    db.exec(emitWordPageMissingSql('gone', 410, 1000));
+    expect(db.prepare('SELECT plural, plural_read FROM pealim_word_pages').get()).toEqual({ plural: null, plural_read: 1 });
+  });
+  it('a page cached before plurals were read is not marked as read', () => {
+    const db = freshDb();
+    db.prepare("INSERT INTO pealim_word_pages (slug, pos, gender, pattern, pattern_key, fetched_at) VALUES ('old', 'noun', 'masculine', 'kittul', 'qittul', 1)").run();
+    expect(db.prepare('SELECT plural, plural_read FROM pealim_word_pages').get()).toEqual({ plural: null, plural_read: 0 });
   });
 });

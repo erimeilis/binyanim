@@ -190,7 +190,7 @@ export default function RootPage({ route, initial, navigate }: {
           )}
         </div>
       </div>
-      <RootWords words={words} />
+      <RootWords words={words} navigate={navigate} />
     </DataLangProvider>
   );
 }

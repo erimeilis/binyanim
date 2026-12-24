@@ -26,6 +26,8 @@ export interface WordRow {
   gender: WordPage['gender'];
   pattern: string | null;
   patternKey: string | null;
+  /** A noun's plural, from its page. */
+  plural: string | null;
   sourceUrl: string;
   /** The Pealim page answered 404/410: the word is kept, without a link to it. */
   pageMissing: boolean;
@@ -62,6 +64,7 @@ export function buildWords(
       gender: page?.gender ?? null,
       pattern: page?.pattern ?? null,
       patternKey: page?.patternKey ?? null,
+      plural: page?.plural ?? null,
       sourceUrl: e.sourceUrl,
       pageMissing: page?.missing !== undefined,
       meanings: translate(e.slug, translation, source, report),

@@ -1,9 +1,10 @@
 import { Hono, type Context } from 'hono';
+import { shapeById } from '../../content/shapes';
 import { TEXT } from '../../content/text';
 import { parseRootKey } from '../shared/hebrew';
 import { LANGS, parseLang, splitLang, withLang, type Lang } from '../shared/lang';
 import { parseRoute, type Route } from '../shared/route';
-import { getRoot, listRoots, rootStats, search } from './queries';
+import { getRoot, getShape, listRoots, rootStats, search, shapeCounts } from './queries';
 import { injectRoot, localizeShell } from './shell';
 
 export type Env = { DB: D1Database; ASSETS: Fetcher };
@@ -50,6 +51,13 @@ app.get('/api/roots', async (c) => {
 });
 
 app.get('/api/roots/stats', async (c) => c.json(await rootStats(c.env.DB)));
+
+app.get('/api/mishkalim', async (c) => c.json(await shapeCounts(c.env.DB)));
+
+app.get('/api/mishkal/:id', async (c) => {
+  const shape = await getShape(c.env.DB, c.req.param('id'), apiLang(c));
+  return shape ? c.json(shape) : c.json({ error: 'not found' }, 404);
+});
 
 app.get('/api/search', async (c) => c.json(await search(c.env.DB, c.req.query('q') ?? '', apiLang(c))));
 
@@ -104,6 +112,10 @@ function pageTitle(route: Route, lang: Lang): string {
       return title.search(route.q);
     case 'roots':
       return route.letter ? title.rootsLetter(route.letter) : title.roots;
+    case 'mishkalim':
+      return title.mishkalim;
+    case 'mishkal':
+      return title.mishkal(shapeById(route.id)?.template ?? route.id);
     default:
       return title.notFound;
   }

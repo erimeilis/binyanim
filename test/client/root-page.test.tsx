@@ -632,7 +632,7 @@ describe('client source', () => {
 
 describe('RootWords', () => {
   const word = (slug: string, pos: string | null, extra: Partial<WordView> = {}): WordView => ({
-    slug, lemma: slug, translation: 'to x, to y', pos, gender: null, pattern: null, patternKey: null,
+    slug, lemma: slug, translation: 'to x, to y', pos, gender: null, pattern: null, patternKey: null, plural: null,
     sourceUrl: `https://www.pealim.com/dict/${slug}/`, ...extra,
   });
 

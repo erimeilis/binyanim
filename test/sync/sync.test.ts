@@ -210,6 +210,68 @@ describe('runSync', () => {
     expect(db.prepare("SELECT pos FROM pealim_word_pages WHERE slug = '6000-dibur'").get()).toEqual({ pos: 'noun' });
   });
 
+  it('fetches once more a noun page cached before plurals were read, and stores the plural', async () => {
+    const { db, deps, fetched } = setup();
+    db.prepare("INSERT INTO pealim_word_pages (slug, pos, gender, pattern, pattern_key, fetched_at) VALUES ('6000-dibur', 'noun', 'masculine', 'kittul', 'qittul', 1)").run();
+    await runSync(deps, opts);
+    expect(fetched).toContain('https://www.pealim.com/dict/6000-dibur/');
+    expect(db.prepare("SELECT plural, plural_read FROM pealim_word_pages WHERE slug = '6000-dibur'").get()).toEqual({ plural: 'דִּבּוּרִים', plural_read: 1 });
+    expect(db.prepare("SELECT plural FROM words WHERE slug = '6000-dibur' AND version = 1").get()).toEqual({ plural: 'דִּבּוּרִים' });
+    const before = fetched.length;
+    await runSync(deps, opts);
+    expect(fetched.slice(before)).toEqual([]);
+    expect(db.prepare("SELECT plural FROM words WHERE slug = '6000-dibur' AND version = 2").get()).toEqual({ plural: 'דִּבּוּרִים' });
+  });
+
+  it('keeps what it knew of a noun whose page cannot be read at the plural refresh, and asks again next time', async () => {
+    const { db, deps, fetched } = setup({ fetchPage: async (url) => (url.includes('6000-dibur') ? '<html><body>maintenance</body></html>' : pageOf(url)) });
+    db.prepare("INSERT INTO pealim_word_pages (slug, pos, gender, pattern, pattern_key, fetched_at) VALUES ('6000-dibur', 'noun', 'masculine', 'kittul', 'qittul', 1)").run();
+    await runSync(deps, opts);
+    expect(db.prepare("SELECT pos, gender, pattern, pattern_key, plural FROM words WHERE slug = '6000-dibur' AND version = 1").get())
+      .toEqual({ pos: 'noun', gender: 'masculine', pattern: 'kittul', pattern_key: 'qittul', plural: null });
+    expect(db.prepare("SELECT pos, pattern_key, plural_read, fetched_at FROM pealim_word_pages WHERE slug = '6000-dibur'").get())
+      .toEqual({ pos: 'noun', pattern_key: 'qittul', plural_read: 0, fetched_at: 1 });
+    const before = fetched.length;
+    await runSync({ ...deps, fetchPage: async (url) => { fetched.push(url); return pageOf(url); } }, opts);
+    expect(fetched.slice(before)).toEqual(['https://www.pealim.com/dict/6000-dibur/']);
+    expect(db.prepare("SELECT plural FROM words WHERE slug = '6000-dibur' AND version = 2").get()).toEqual({ plural: 'דִּבּוּרִים' });
+  });
+
+  it('keeps what it knew of a noun whose page answers 404 at the plural refresh, with its link, and asks again next time', async () => {
+    const { db, deps, fetched } = setup({ fetchPage: async (url) => { if (url.includes('6000-dibur')) throw httpError(404); return pageOf(url); } });
+    db.prepare("INSERT INTO pealim_word_pages (slug, pos, gender, pattern, pattern_key, fetched_at) VALUES ('6000-dibur', 'noun', 'masculine', 'kittul', 'qittul', 1)").run();
+    await runSync(deps, opts);
+    expect(db.prepare("SELECT pos, gender, pattern_key, plural, page_missing FROM words WHERE slug = '6000-dibur' AND version = 1").get())
+      .toEqual({ pos: 'noun', gender: 'masculine', pattern_key: 'qittul', plural: null, page_missing: 0 });
+    expect(db.prepare("SELECT pos, plural_read, missing_status, fetched_at FROM pealim_word_pages WHERE slug = '6000-dibur'").get())
+      .toEqual({ pos: 'noun', plural_read: 0, missing_status: null, fetched_at: 1 });
+    const before = fetched.length;
+    await runSync({ ...deps, fetchPage: async (url) => { fetched.push(url); return pageOf(url); } }, opts);
+    expect(fetched.slice(before)).toEqual(['https://www.pealim.com/dict/6000-dibur/']);
+    expect(db.prepare("SELECT plural FROM words WHERE slug = '6000-dibur' AND version = 2").get()).toEqual({ plural: 'דִּבּוּרִים' });
+  });
+
+  it('drops the page details of a noun whose page is gone for good (410) at the plural refresh', async () => {
+    const { db, deps } = setup({ fetchPage: async (url) => { if (url.includes('6000-dibur')) throw httpError(410); return pageOf(url); } });
+    db.prepare("INSERT INTO pealim_word_pages (slug, pos, gender, pattern, pattern_key, fetched_at) VALUES ('6000-dibur', 'noun', 'masculine', 'kittul', 'qittul', 1)").run();
+    await runSync(deps, opts);
+    expect(db.prepare("SELECT pos, page_missing FROM words WHERE slug = '6000-dibur' AND version = 1").get()).toEqual({ pos: null, page_missing: 1 });
+    expect(db.prepare("SELECT missing_status FROM pealim_word_pages WHERE slug = '6000-dibur'").get()).toEqual({ missing_status: 410 });
+  });
+
+  it('does not fetch again a noun page read with no plural, nor a page of another part of speech', async () => {
+    const { db, deps, fetched } = setup();
+    db.prepare("INSERT INTO pealim_word_pages (slug, pos, gender, pattern, pattern_key, fetched_at, plural, plural_read) VALUES ('6000-dibur', 'noun', 'masculine', 'kittul', 'qittul', 1, NULL, 1)").run();
+    await runSync(deps, opts);
+    expect(fetched.filter((u) => u.includes('6000-dibur'))).toEqual([]);
+    expect(db.prepare("SELECT plural FROM words WHERE slug = '6000-dibur'").get()).toEqual({ plural: null });
+
+    const other = setup();
+    other.db.prepare("INSERT INTO pealim_word_pages (slug, pos, gender, pattern, pattern_key, fetched_at) VALUES ('6000-dibur', 'adjective', NULL, NULL, NULL, 1)").run();
+    await runSync(other.deps, opts);
+    expect(other.fetched.filter((u) => u.includes('6000-dibur'))).toEqual([]);
+  });
+
   it('retries a page cache write that fails once, and keeps going', async () => {
     const { db, deps, sleeps } = setup({ words: [] });
     const real = deps.binyanim.query.bind(deps.binyanim);

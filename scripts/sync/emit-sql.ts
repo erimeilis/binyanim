@@ -49,7 +49,7 @@ export function emitDataSql(result: BuildResult, version: number, maxStatementsP
 
   for (const w of words) {
     statements.push(
-      `INSERT INTO words (version, slug, root_key, lemma, translation, pos, gender, pattern, pattern_key, source_url, page_missing, translation_uk, translation_ro) VALUES (${version}, ${sqlString(w.slug)}, ${sqlString(w.rootKey)}, ${sqlString(w.lemma)}, ${sqlString(w.translation)}, ${sqlString(w.pos)}, ${sqlString(w.gender)}, ${sqlString(w.pattern)}, ${sqlString(w.patternKey)}, ${sqlString(w.sourceUrl)}, ${w.pageMissing ? 1 : 0}, ${sqlString(w.meanings.uk)}, ${sqlString(w.meanings.ro)});`,
+      `INSERT INTO words (version, slug, root_key, lemma, translation, pos, gender, pattern, pattern_key, source_url, page_missing, translation_uk, translation_ro, plural) VALUES (${version}, ${sqlString(w.slug)}, ${sqlString(w.rootKey)}, ${sqlString(w.lemma)}, ${sqlString(w.translation)}, ${sqlString(w.pos)}, ${sqlString(w.gender)}, ${sqlString(w.pattern)}, ${sqlString(w.patternKey)}, ${sqlString(w.sourceUrl)}, ${w.pageMissing ? 1 : 0}, ${sqlString(w.meanings.uk)}, ${sqlString(w.meanings.ro)}, ${sqlString(w.plural)});`,
     );
   }
 
@@ -80,9 +80,9 @@ export function emitPageCacheSql(slug: string, page: PealimPage, nowMs: number):
 
 /** A word page that answered 404 or 410, cached with that status (see readCachedWordPages for how long it counts). */
 export function emitWordPageMissingSql(slug: string, status: 404 | 410, nowMs: number): string {
-  return `INSERT OR REPLACE INTO pealim_word_pages (slug, pos, gender, pattern, pattern_key, fetched_at, missing_status) VALUES (${sqlString(slug)}, NULL, NULL, NULL, NULL, ${nowMs}, ${status});\n`;
+  return `INSERT OR REPLACE INTO pealim_word_pages (slug, pos, gender, pattern, pattern_key, fetched_at, missing_status, plural, plural_read) VALUES (${sqlString(slug)}, NULL, NULL, NULL, NULL, ${nowMs}, ${status}, NULL, 1);\n`;
 }
 
 export function emitWordPageCacheSql(slug: string, page: WordPage, nowMs: number): string {
-  return `INSERT OR REPLACE INTO pealim_word_pages (slug, pos, gender, pattern, pattern_key, fetched_at) VALUES (${sqlString(slug)}, ${sqlString(page.pos)}, ${sqlString(page.gender)}, ${sqlString(page.pattern)}, ${sqlString(page.patternKey)}, ${nowMs});\n`;
+  return `INSERT OR REPLACE INTO pealim_word_pages (slug, pos, gender, pattern, pattern_key, fetched_at, plural, plural_read) VALUES (${sqlString(slug)}, ${sqlString(page.pos)}, ${sqlString(page.gender)}, ${sqlString(page.pattern)}, ${sqlString(page.patternKey)}, ${nowMs}, ${sqlString(page.plural)}, 1);\n`;
 }

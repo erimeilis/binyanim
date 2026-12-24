@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SLOTS } from '../../content/endings';
+import { FAMILIES, SHAPES } from '../../content/shapes';
 import { noteText, personLabel, slotLabel, TEXT } from '../../content/text';
 import { flatten } from '../helpers/flatten';
 
@@ -54,6 +55,19 @@ describe('dictionaries', () => {
     expect(slotLabel(TEXT.uk, 'past.2ms')).toBe('минулий час · ти (ч.)');
     expect(slotLabel(TEXT.ro, 'future.3fp')).toBe('viitor · ele');
     expect(slotLabel(TEXT.uk, 'infinitive')).toBe('інфінітив');
+  });
+  it('give a meaning line to the 26 shapes with a family, and to qtaltal and qtili', () => {
+    const expected = [...SHAPES.filter((s) => s.family).map((s) => s.id), 'qtaltal', 'qtili'].sort();
+    for (const lang of ['en', 'uk', 'ro'] as const) expect(Object.keys(TEXT[lang].mishkalim.meaning).sort(), lang).toEqual(expected);
+    expect(TEXT.en.mishkalim.meaning.qittul).toBe("the action noun of Pi'el");
+  });
+  it('name the six families, count words and state the count of masculine nouns in ־וֹת', () => {
+    for (const lang of ['en', 'uk', 'ro'] as const) expect(Object.keys(TEXT[lang].mishkalim.family).sort(), lang).toEqual(FAMILIES.map((f) => f.id).sort());
+    expect(TEXT.en.mishkalim.masculineOt(3, 12)).toBe('3 of 12 masculine nouns here take the plural ending ־וֹת.');
+    for (const lang of ['uk', 'ro'] as const) expect(TEXT[lang].mishkalim.masculineOt(3, 12)).toMatch(/3\D+12\D*$/);
+    expect([1, 2, 1234].map(TEXT.en.mishkalim.words)).toEqual(['1 word', '2 words', '1,234 words']);
+    expect([1, 2, 5, 21].map(TEXT.uk.mishkalim.words)).toEqual(['1 слово', '2 слова', '5 слів', '21 слово']);
+    expect([1, 2, 20].map(TEXT.ro.mishkalim.words)).toEqual(['1 cuvânt', '2 cuvinte', '20 de cuvinte']);
   });
   it('keep the meanings files out of what the Worker bundles', () => {
     expect(readFileSync('scripts/sync/emit-sql.ts', 'utf8')).not.toMatch(/content\/meanings/);

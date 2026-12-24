@@ -41,6 +41,23 @@ export interface WordView extends Fallback {
   patternKey: string | null;
   /** The word's Pealim page; null when that page answered 404/410 at the last sync. */
   sourceUrl: string | null;
+  /** A noun's plural, pointed; null when its page shows none (and for every other part of speech). */
+  plural: string | null;
+}
+/** The size of one shape of the wheel: its words, and of them the masculine nouns with a plural and those whose plural ends in ־וֹת. */
+export interface ShapeCount { words: number; masculine: number; masculineOt: number }
+/** By shape id; every shape is present, one without words with zeros. */
+export type ShapeCounts = Record<string, ShapeCount>;
+export interface ShapeWord extends WordView {
+  rootKey: string;
+  /** The root as shown ("ד־ב־ר"). */
+  root: string;
+}
+export interface ShapeView {
+  /** The language of its meanings; absent means English. */
+  lang?: Lang;
+  id: string;
+  words: ShapeWord[];
 }
 export interface RootView {
   /** The language of its meanings and notes; absent means English. */

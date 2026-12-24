@@ -8,6 +8,11 @@ import Footer from '../../src/client/components/Footer';
 import SearchBox from '../../src/client/components/SearchBox';
 import Home from '../../src/client/pages/Home';
 import { BINYANIM } from '../../content/binyanim';
+import { TEXT } from '../../content/text';
+import WordCard from '../../src/client/components/WordCard';
+import { LangProvider } from '../../src/client/lang';
+import type { Lang } from '../../src/shared/lang';
+import type { WordView } from '../../src/shared/types';
 
 describe('render', () => {
   it('EndingsTable shows one tense tab at a time, Present first, with person labels', () => {
@@ -100,5 +105,60 @@ describe('render', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe('WordCard', () => {
+  const word = (extra: Partial<WordView> = {}): WordView => ({
+    slug: 'w', lemma: 'חַלּוֹן', translation: 'window', pos: 'noun', gender: 'masculine', pattern: null, patternKey: null, plural: null,
+    sourceUrl: 'https://www.pealim.com/dict/w/', ...extra,
+  });
+  const card = (w: WordView, root?: { key: string; root: string }, lang: Lang = 'en') =>
+    renderToString(<LangProvider lang={lang}><ul><WordCard word={w} root={root} /></ul></LangProvider>);
+
+  it("shows a noun's plural after its short label, as Hebrew", () => {
+    const html = card(word({ plural: 'דִּבּוּרִים', lemma: 'דִּבּוּר' }));
+    expect(html).toMatch(/pl\.[^<]*<bdi dir="rtl" lang="he"[^>]*>דִּבּוּרִים<\/bdi>/);
+    expect(html).not.toContain(TEXT.en.words.otherEnding.masculine);
+  });
+  it("marks a masculine noun with ־וֹת and a feminine noun with ־ִים as taking the other gender's ending", () => {
+    // The explanation is text on the card, not a hover title: a keyboard or a touch screen reads it too.
+    const shown = (html: string) => /<p class="other-ending[^"]*">(.*?)<\/p>/s.exec(html)?.[1].replace(/<[^>]+>/g, '');
+    expect(shown(card(word({ plural: 'חַלּוֹנוֹת' })))).toBe(TEXT.en.words.otherEnding.masculine);
+    expect(shown(card(word({ gender: 'feminine', plural: 'שָׁנִים' })))).toBe(TEXT.en.words.otherEnding.feminine);
+    expect(card(word({ plural: 'חַלּוֹנוֹת' }))).not.toContain('title="masculine,');
+    expect(card(word({ gender: 'feminine', plural: 'סְבִיבוֹת' }))).not.toContain('with the usual');
+    expect(shown(card(word({ plural: 'חַלּוֹנוֹת' }), undefined, 'uk'))).toBe(TEXT.uk.words.otherEnding.masculine);
+  });
+  it('never marks a noun of unknown gender, and shows nothing for a noun without a plural', () => {
+    expect(card(word({ gender: null, plural: 'חַלּוֹנוֹת' }))).not.toContain('with the usual');
+    const none = card(word());
+    expect(none).not.toContain('pl.');
+    expect(none).not.toContain('with the usual');
+  });
+  it('shows no plural on anything but a noun', () => {
+    expect(card(word({ pos: 'adjective', plural: 'טוֹבִים' }))).not.toContain('pl.');
+  });
+  it("links a word of the wheel to its shape's page, with the Hebrew template beside the pattern's name", () => {
+    const html = card(word({ pattern: 'kittul', patternKey: 'qittul' }));
+    expect(html).toMatch(/<a href="\/mishkalim\/qittul"[^>]*>.*קִטּוּל.*kittul pattern.*<\/a>/s);
+    expect(html).toContain("Pi&#x27;el action nouns");
+    expect(card(word({ pattern: 'kittul', patternKey: 'qittul' }), undefined, 'ro')).toContain('href="/ro/mishkalim/qittul"');
+    expect(card(word({ pos: 'adjective', gender: null, pattern: 'katil' }))).toContain('href="/mishkalim/qatil"');
+  });
+  it('keeps the plain note for a pattern outside the wheel', () => {
+    const html = card(word({ pattern: 'miktal', patternKey: 'miqtalayim' }));
+    expect(html).toContain('miktal pattern');
+    expect(html).not.toContain('/mishkalim/');
+  });
+  it("ends with a link to the word's root when given one", () => {
+    const html = card(word(), { key: 'חלל', root: 'ח־ל־ל' });
+    expect(html).toMatch(new RegExp(`<a href="/r/${encodeURIComponent('חלל')}"[^>]*>.*ח־ל־ל.*</a>`, 's'));
+    expect(card(word())).not.toContain('/r/');
+  });
+  it("leaves the pattern out on a pattern's own page, where every card would repeat it", () => {
+    const html = card(word({ pattern: 'kittul', patternKey: 'qittul' }), { key: 'חלל', root: 'ח־ל־ל' });
+    expect(html).not.toContain('/mishkalim/');
+    expect(html).not.toContain('kittul pattern');
   });
 });

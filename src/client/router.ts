@@ -54,6 +54,10 @@ function plainHref(route: Route): string {
       return route.letter ? `/roots/${encodeURIComponent(route.letter)}` : '/roots';
     case 'search':
       return `/search?q=${encodeURIComponent(route.q)}`;
+    case 'mishkalim':
+      return '/mishkalim';
+    case 'mishkal':
+      return `/mishkalim/${encodeURIComponent(route.id)}`;
     case 'root': {
       const base = `/r/${encodeURIComponent(route.key)}`;
       if (!route.binyan || !route.slug) return base;

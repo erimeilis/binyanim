@@ -5,10 +5,12 @@ import { baseLetter, plain, withFinalLetters } from '../shared/hebrew';
 import type { Lang } from '../shared/lang';
 import { searchWords } from '../shared/searchWords';
 import { SAME_MEANING } from '../../content/same-meaning';
+import { SHAPES, shapeById, shapeOfWord } from '../../content/shapes';
 import { noteText } from '../../content/text';
+import { pluralEnding } from '../shared/plural';
 import { PRODUCTIVE_MIN } from '../shared/productive';
 import { shareSense } from '../shared/senses';
-import type { Binyan, Breakdown, Fallback, FormSlot, FormView, RootListItem, RootNote, RootStats, RootView, SearchHit, VerbView, WordView } from '../shared/types';
+import type { Binyan, Breakdown, Fallback, FormSlot, FormView, RootListItem, RootNote, RootStats, RootView, SearchHit, ShapeCounts, ShapeView, VerbView, WordView } from '../shared/types';
 
 const MAX_HITS = 50;
 const BINYAN_ORDER = new Map<string, number>(BINYANIM.map((b, i) => [b.id, i]));
@@ -57,7 +59,7 @@ interface FormRow { verb_id: number; slot: FormSlot; form: string; everyday: str
 interface RootRow { key: string; root: string; radicals: string; notes: string }
 interface WordRow {
   slug: string; lemma: string; translation: string | null; english: number; pos: string | null; gender: WordView['gender'];
-  pattern: string | null; pattern_key: string | null; source_url: string; page_missing: number;
+  pattern: string | null; pattern_key: string | null; source_url: string; page_missing: number; plural: string | null;
 }
 
 export async function getRoot(db: D1Database, key: string, lang: Lang = 'en'): Promise<RootView | null> {
@@ -80,7 +82,7 @@ export async function getRoot(db: D1Database, key: string, lang: Lang = 'en'): P
       .bind(k),
     db
       .prepare(
-        `SELECT slug, lemma, ${MEANING[lang]('')} AS translation, ${ENGLISH[lang]('')} AS english, pos, gender, pattern, pattern_key, source_url, page_missing FROM words
+        `SELECT slug, lemma, ${MEANING[lang]('')} AS translation, ${ENGLISH[lang]('')} AS english, pos, gender, pattern, pattern_key, source_url, page_missing, plural FROM words
          WHERE ${ACTIVE_VERSION_SQL} AND root_key = ? ORDER BY lemma`,
       )
       .bind(k),
@@ -129,17 +131,63 @@ export async function getRoot(db: D1Database, key: string, lang: Lang = 'en'): P
       return { ...n, text, ...fallback({ english: Number(lang !== 'en' && text === n.text) }) };
     }),
     verbs,
-    words: (wordRes.results as WordRow[]).map((w) => ({
-      slug: w.slug,
-      lemma: w.lemma,
-      translation: w.translation,
-      ...fallback(w),
-      pos: w.pos,
-      gender: w.gender,
-      pattern: w.pattern,
-      patternKey: w.pattern_key,
-      sourceUrl: w.page_missing ? null : w.source_url,
-    })),
+    words: (wordRes.results as WordRow[]).map(wordView),
+  };
+}
+
+const wordView = (w: WordRow): WordView => ({
+  slug: w.slug,
+  lemma: w.lemma,
+  translation: w.translation,
+  ...fallback(w),
+  pos: w.pos,
+  gender: w.gender,
+  pattern: w.pattern,
+  patternKey: w.pattern_key,
+  sourceUrl: w.page_missing ? null : w.source_url,
+  plural: w.plural,
+});
+
+/** How many words each shape of the wheel holds, and how many of its masculine nouns take a plural in ־וֹת. */
+export async function shapeCounts(db: D1Database): Promise<ShapeCounts> {
+  const { results } = await db
+    .prepare(`SELECT pos, pattern, pattern_key, gender, plural FROM words WHERE ${ACTIVE_VERSION_SQL} AND pos IN ('noun', 'adjective') AND pattern IS NOT NULL`)
+    .all<Pick<WordRow, 'pos' | 'pattern' | 'pattern_key' | 'gender' | 'plural'>>();
+  const counts: ShapeCounts = Object.fromEntries(SHAPES.map((s) => [s.id, { words: 0, masculine: 0, masculineOt: 0 }]));
+  for (const w of results) {
+    const shape = shapeOfWord({ pos: w.pos, pattern: w.pattern, patternKey: w.pattern_key });
+    if (!shape) continue;
+    const count = counts[shape.id];
+    count.words += 1;
+    const ending = w.pos === 'noun' && w.gender === 'masculine' ? pluralEnding(w.plural) : null;
+    if (ending) count.masculine += 1;
+    if (ending === 'ot') count.masculineOt += 1;
+  }
+  return counts;
+}
+
+/** The words of one shape of the wheel, by root and then by word. null when no shape has this id. */
+export async function getShape(db: D1Database, id: string, lang: Lang = 'en'): Promise<ShapeView | null> {
+  const shape = shapeById(id);
+  if (!shape) return null;
+  const marks = (n: number) => Array.from({ length: n }, () => '?').join(', ');
+  // An empty IN () matches nothing, which is what a shape without nouns, or without adjectives, wants.
+  const { results } = await db
+    .prepare(
+      `SELECT w.slug, w.lemma, ${MEANING[lang]('w.')} AS translation, ${ENGLISH[lang]('w.')} AS english, w.pos, w.gender, w.pattern,
+              w.pattern_key, w.source_url, w.page_missing, w.plural, r.key AS root_key, r.root
+       FROM words w JOIN roots r ON r.version = w.version AND r.key = w.root_key
+       WHERE ${activeVersionSql('w.version')}
+         AND ((w.pos = 'noun' AND w.pattern_key IN (${marks(shape.nouns.length)}))
+           OR (w.pos = 'adjective' AND w.pattern IN (${marks(shape.adjectives.length)})))
+       ORDER BY r.root, w.lemma, w.slug`,
+    )
+    .bind(...shape.nouns, ...shape.adjectives)
+    .all<WordRow & { root_key: string; root: string }>();
+  return {
+    ...(lang === 'en' ? {} : { lang }),
+    id: shape.id,
+    words: results.map((w) => ({ ...wordView(w), rootKey: w.root_key, root: w.root })),
   };
 }
 

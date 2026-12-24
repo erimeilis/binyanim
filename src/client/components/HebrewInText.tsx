@@ -5,7 +5,8 @@ const HEBREW = /([\u0590-\u05FF]+(?: [\u0590-\u05FF]+)*-?)/;
 export default function HebrewInText({ text }: { text: string }) {
   return text.split(HEBREW).map((part, i) =>
     i % 2 === 1 ? (
-      <bdi key={i} dir="rtl" lang="he" className="text-[1.15em] leading-none">
+      // One word (a root such as ק־ט־ל included) never breaks across lines.
+      <bdi key={i} dir="rtl" lang="he" className={`text-[1.15em] leading-none${part.includes(' ') ? '' : ' whitespace-nowrap'}`}>
         {part}
       </bdi>
     ) : (

@@ -40,7 +40,7 @@ const verb: VerbView = {
     { slot: 'infinitive', form: 'לְדַבֵּר', everyday: 'לדבר', breakdown: null },
   ],
 };
-const word = (slug: string, pos: string | null): WordView => ({ slug, lemma: 'דִּבּוּר', translation: '§', pos, gender: 'masculine', pattern: '§', patternKey: 'qittul', sourceUrl: 'https://www.pealim.com/' });
+const word = (slug: string, pos: string | null): WordView => ({ slug, lemma: 'דִּבּוּר', translation: '§', pos, gender: 'masculine', pattern: '§', patternKey: 'qittul', plural: null, sourceUrl: 'https://www.pealim.com/' });
 const root = (lang: Lang): RootView => ({ lang, key: 'דבר', root: 'ד־ב־ר', radicals: ['ד', 'ב', 'ר'], notes: [{ text: '§', radical: 1 }], verbs: [verb], words: [word('a', 'noun'), word('b', 'adjective'), word('c', null)] });
 const route = { name: 'root' as const, key: 'דבר', binyan: 'piel' as const, slug: '2-ledaber', form: 'past.1s' as const };
 

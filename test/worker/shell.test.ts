@@ -225,6 +225,20 @@ describe('pages in Ukrainian and Romanian', () => {
       expect(html).toContain(TEXT[lang].description);
     }
   });
+  it('titles the mishkalim pages in the language, and knows no shape outside the wheel', async () => {
+    for (const [path, title, code] of [
+      ['/uk/mishkalim', TEXT.uk.title.mishkalim, 200],
+      ['/ro/mishkalim/qittul', TEXT.ro.title.mishkal('קִטּוּל'), 200],
+      ['/uk/mishkalim/nope', TEXT.uk.title.notFound, 404],
+      ['/ro/mishkalim/QITTUL', TEXT.ro.title.notFound, 404],
+    ] as const) {
+      const { status, html } = await page(path);
+      expect(status, path).toBe(code);
+      expect(html, path).toContain(`<title>${title}</title>`);
+    }
+    expect(TEXT.uk.title.mishkalim).not.toBe(TEXT.en.title.mishkalim);
+    expect(TEXT.en.title.mishkal('קִטּוּל')).toContain('קִטּוּל');
+  });
   it('escapes a search in the title', async () => {
     const { html } = await page('/uk/search?q=' + encodeURIComponent('</title><script>alert(1)</script>'));
     expect(html).not.toContain('<script>alert(1)');
