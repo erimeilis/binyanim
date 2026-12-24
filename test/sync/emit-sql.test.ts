@@ -67,10 +67,51 @@ describe('emitDataSql / emitSwapSql', () => {
     for (const f of emitDataSql(result, 2, 500)) db.exec(f);
     // Only the delete statements of the swap to 2, without its switch: version 1 is still active, so nothing goes.
     const deletes = emitSwapSql(2).split('\n').filter((s) => s.startsWith('DELETE'));
-    expect(deletes).toHaveLength(4);
+    // Four for the older versions, four for its own rows should a newer version have overtaken it.
+    expect(deletes).toHaveLength(8);
     db.exec(deletes.join('\n'));
     expect(count(db, 'verbs', 'version = 1')).toBe(result.verbs.length);
     expect(count(db, 'verbs', 'version = 2')).toBe(result.verbs.length);
+  });
+
+  it('a swap run again keeps the rows of a newer version that is being loaded', () => {
+    const db = freshDb();
+    for (const f of emitDataSql(result, 1, 500)) db.exec(f);
+    db.exec(emitSwapSql(1));
+    for (const f of emitDataSql(result, 2, 500)) db.exec(f);
+    db.exec(emitSwapSql(1));
+    expect(count(db, 'verbs', 'version = 2')).toBe(result.verbs.length);
+    expect(count(db, 'forms', 'version = 2')).toBe(result.forms.length);
+    expect(count(db, 'roots', 'version = 2')).toBe(result.roots.length);
+    expect(count(db, 'verbs', 'version = 1')).toBe(result.verbs.length);
+  });
+
+  it('a swap of a version that a newer one overtook removes its own rows', () => {
+    const db = freshDb();
+    const old = emitDataSql(result, 1, 50);
+    expect(old.length).toBeGreaterThan(2);
+    db.exec(old[0]);
+    for (const f of emitDataSql(result, 2, 500)) db.exec(f);
+    db.exec(emitSwapSql(2));
+    // The older upload goes on after the newer swap cleared what it had loaded, then reaches its own swap.
+    for (const f of old.slice(1)) db.exec(f);
+    expect(count(db, 'forms', 'version = 1')).toBeGreaterThan(0);
+    db.exec(emitSwapSql(1));
+    for (const table of ['roots', 'verbs', 'forms', 'words']) expect(count(db, table, 'version = 1')).toBe(0);
+    expect((db.prepare("SELECT value FROM meta WHERE key = 'active_version'").get() as { value: string }).value).toBe('2');
+    expect(count(db, 'verbs', 'version = 2')).toBe(result.verbs.length);
+    expect(count(db, 'forms', 'version = 2')).toBe(result.forms.length);
+  });
+
+  it('a swap never moves the active version back', () => {
+    const db = freshDb();
+    for (const f of emitDataSql(result, 1, 500)) db.exec(f);
+    for (const f of emitDataSql(result, 2, 500)) db.exec(f);
+    db.exec(emitSwapSql(2));
+    db.exec(emitSwapSql(1));
+    expect((db.prepare("SELECT value FROM meta WHERE key = 'active_version'").get() as { value: string }).value).toBe('2');
+    expect(count(db, 'verbs', 'version = 2')).toBe(result.verbs.length);
+    expect(count(db, 'forms', 'version = 2')).toBe(result.forms.length);
   });
 
   it('a swap on an empty database leaves no active version', () => {
@@ -84,6 +125,28 @@ describe('emitDataSql / emitSwapSql', () => {
     for (const f of emitDataSql(result, 1, 50)) db.exec(f);
     for (const f of emitDataSql(result, 1, 50)) db.exec(f);
     expect(count(db, 'verbs', 'version = 1')).toBe(result.verbs.length);
+  });
+
+  it('every file can run twice in a row: a file whose answer was lost is run again', () => {
+    const db = freshDb();
+    const words = fixtureWords(result);
+    const files = emitDataSql(result, 1, 50, words);
+    expect(files.length).toBeGreaterThan(2);
+    for (const f of files) { db.exec(f); db.exec(f); }
+    expect(count(db, 'roots', 'version = 1')).toBe(result.roots.length);
+    expect(count(db, 'verbs', 'version = 1')).toBe(result.verbs.length);
+    expect(count(db, 'forms', 'version = 1')).toBe(result.forms.length);
+    expect(count(db, 'words', 'version = 1')).toBe(words.length);
+  });
+
+  it('refuses rows that share a key, which a rerun-safe insert would otherwise merge in silence', () => {
+    const words = fixtureWords(result);
+    expect(words.length).toBeGreaterThan(0);
+    expect(() => emitDataSql(result, 1, 500, [...words, words[0]])).toThrow(`duplicate words key ${words[0].slug}`);
+    expect(() => emitDataSql({ ...result, roots: [...result.roots, result.roots[0]] }, 1, 500)).toThrow(`duplicate roots key ${result.roots[0].key}`);
+    expect(() => emitDataSql({ ...result, verbs: [...result.verbs, result.verbs[0]] }, 1, 500)).toThrow(`duplicate verbs key ${result.verbs[0].ref}`);
+    const f = result.forms[0];
+    expect(() => emitDataSql({ ...result, forms: [...result.forms, f] }, 1, 500)).toThrow(`duplicate forms key ${f.verbRef} ${f.slot}`);
   });
 
   it('assigns ids in order and resolves active_verb_id', () => {

@@ -1,6 +1,6 @@
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { noteLicence, noteModels } from '../../src/breakdown/breakdown';
 import { rootRadicals } from '../../src/shared/hebrew';
@@ -105,6 +105,23 @@ async function activeVersion(binyanim: D1Exec): Promise<number> {
   return rows.length === 0 ? 0 : Number(rows[0].value);
 }
 
+/**
+ * A data version no other run has or will get: one statement raises the `staging_version` counter of `meta` past the
+ * active version and its own last value, and returns it. Two syncs at once therefore load different versions, and a
+ * data file run again can never write into a version that is live or that another run is loading. A number taken by
+ * a run that failed stays unused; its rows go with the next swap.
+ */
+async function reserveVersion(binyanim: D1Exec): Promise<number> {
+  const live = "CAST(COALESCE((SELECT value FROM meta WHERE key = 'active_version'), '0') AS INTEGER)";
+  const rows = await binyanim.query<{ value: string }>(
+    'binyanim',
+    `INSERT INTO meta (key, value) VALUES ('staging_version', CAST(${live} + 1 AS TEXT)) ON CONFLICT(key) DO UPDATE SET value = CAST(MAX(CAST(value AS INTEGER), ${live}) + 1 AS TEXT) RETURNING value`,
+  );
+  const version = Number(rows[0]?.value);
+  if (!Number.isInteger(version) || version < 1) throw new Error(`could not reserve a data version: got ${JSON.stringify(rows)}`);
+  return version;
+}
+
 const statusOf = (err: unknown): number | null => (err as { status?: number }).status ?? null;
 
 async function fetchWithRetry(deps: SyncDeps, url: string): Promise<string> {
@@ -134,6 +151,25 @@ async function writeWithRetry(deps: SyncDeps, sql: string): Promise<void> {
     await deps.sleep(backoffMs(attempt, BACKOFF_BASE_MS));
   }
 }
+
+/**
+ * Run one data file, again after any failure, with the fetch backoff: every file of emitDataSql and emitSwapSql ends
+ * in the same state however often it runs, so a passing network error costs one file, not the whole upload.
+ */
+async function execFileWithRetry(deps: SyncDeps, file: string): Promise<void> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await deps.binyanim.execFile('binyanim', file);
+      return;
+    } catch (err) {
+      if (attempt + 1 >= MAX_ATTEMPTS) throw err;
+      deps.log(`data file ${basename(file)} failed (attempt ${attempt + 1} of ${MAX_ATTEMPTS}), running it again: ${firstLine(err)}`);
+    }
+    await deps.sleep(backoffMs(attempt, BACKOFF_BASE_MS));
+  }
+}
+
+const firstLine = (err: unknown): string => (err instanceof Error ? err.message : String(err)).split('\n')[0];
 
 /** The real fetchPage: GET with the project User-Agent; a failing status throws an error carrying `status`. */
 export async function httpFetchPage(url: string): Promise<string> {
@@ -286,14 +322,18 @@ export async function runSync(deps: SyncDeps, opts: SyncOptions): Promise<{ repo
   }
   if (result.verbs.length === 0) throw new Error('refusing to publish an empty dataset');
 
-  const version = (await activeVersion(deps.binyanim)) + 1;
+  const version = await reserveVersion(deps.binyanim);
   const dir = await mkdtemp(join(tmpdir(), 'binyanim-sync-'));
   const files = [...emitDataSql(result, version, opts.maxStatementsPerFile ?? MAX_STATEMENTS_PER_FILE, words), emitSwapSql(version)];
   for (const [i, sql] of files.entries()) {
     const file = join(dir, `${String(i).padStart(4, '0')}.sql`);
     await writeFile(file, sql);
-    await deps.binyanim.execFile('binyanim', file);
+    await execFileWithRetry(deps, file);
   }
+  const live = await activeVersion(deps.binyanim);
+  // Either the swap found a newer version live and stepped aside, or a newer one went live right after it: the two look
+  // the same from here, and in both this run's data is not what the site serves.
+  if (live !== version) throw new Error(`version ${version} is not the active one: version ${live} is (another sync published it)`);
   lines.push(`version ${version} active`);
   return { report: lines.join('\n'), version };
 }
