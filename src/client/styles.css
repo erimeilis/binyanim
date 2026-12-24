@@ -56,6 +56,7 @@
     --interjection: #4d7c0f;
     --other: #57534e;
     --wash: 4%;
+    --band: 13%;
     /* The colour of the chosen branch: tabs, the chosen verb and form, focus lines. The root page sets data-zone. */
     --lit: var(--active-text);
     /* The page frame: one side margin and one column gap for every page. */
@@ -99,6 +100,7 @@
     --interjection: #bef264;
     --other: #d6d3d1;
     --wash: 5%;
+    --band: 17%;
   }
 
   :root[data-zone="passive"] {
@@ -375,6 +377,7 @@
     position: relative;
     align-self: start;
     display: grid;
+    isolation: isolate;
     overflow: clip;
     border-radius: var(--round);
     background: linear-gradient(var(--passive) 0 calc(300% / 7), transparent 0 calc(400% / 7), var(--active) 0);
@@ -386,12 +389,40 @@
   }
 
   .menorah-row {
+    position: relative;
     display: flex;
     flex-direction: column;
     justify-content: center;
     min-width: 0;
     margin-inline-start: var(--at);
     padding: 0.6rem var(--pad) 0.6rem 0.6rem;
+  }
+
+  /* The chosen verb's row lights up from edge to edge, under the drawing; the figure clips what is beyond it. */
+  .menorah-row:has([aria-current])::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset-block: 0;
+    inset-inline: -100vw 0;
+    background: color-mix(in oklab, var(--lit) var(--band), transparent);
+  }
+
+  /* On the light band the root letters need to be deeper to stay as readable as elsewhere. */
+  :root:not(.dark) .menorah-row:has([aria-current]) {
+    --r1: #005f96;
+    --r2: #a04100;
+    --r3: #00684c;
+    --r4: #97366c;
+  }
+
+  /* The zone names stand in the first and last rows, so they can be on the band as well. */
+  :root:not(.dark) .menorah:has([data-row="nifal"] [aria-current]) .zone:first-child {
+    --arm-passive: #1a5c85;
+  }
+
+  :root:not(.dark) .menorah:has([data-row="paal"] [aria-current]) .zone:last-child {
+    --active-text: #a04100;
   }
 
   .menorah .zone {
@@ -414,23 +445,24 @@
     /* Room for the bends and flames is kept free on the right, less of it when the drawing is small. */
     --step: calc((100cqw - min(2.5rem, 40cqw)) / 4);
     --tint: var(--arm-active);
+    --thick: 1px;
     position: absolute;
     right: 0;
     left: calc(var(--step) * var(--level));
     border: 0 solid var(--line);
-    border-left-width: 1px;
+    border-left-width: var(--thick);
   }
 
   .arm[data-zone="passive"] {
     --tint: var(--arm-passive);
     bottom: 50%;
-    border-top-width: 1px;
+    border-top-width: var(--thick);
     border-top-left-radius: min(5rem, calc(var(--step) + 1.9rem));
   }
 
   .arm[data-zone="active"] {
     top: 50%;
-    border-bottom-width: 1px;
+    border-bottom-width: var(--thick);
     border-bottom-left-radius: min(5rem, calc(var(--step) + 1.9rem));
   }
 
@@ -438,12 +470,18 @@
     --tint: var(--arm-middle);
     left: 0;
     top: 50%;
-    border-width: 1px 0 0;
+    border-width: var(--thick) 0 0;
   }
 
   .arm[data-lit="true"] {
+    --thick: 2px;
     z-index: 1;
     border-color: var(--tint);
+  }
+
+  /* The middle arm's own colour is a grey like the other lines: chosen, it takes the text colour. */
+  .arm[data-lit="true"][data-zone="middle"] {
+    --tint: var(--ink);
   }
 
   /* The lit part of the stem, from the base to the chosen arm's bend. */
@@ -452,11 +490,11 @@
     position: absolute;
     right: 100%;
     width: calc(var(--step) * var(--level));
-    border-top: 1px solid var(--tint);
+    border-top: var(--thick) solid var(--tint);
   }
 
   .arm[data-zone="passive"]::before {
-    bottom: -1px;
+    bottom: calc(-1 * var(--thick));
   }
 
   .arm[data-zone="active"]::before {
@@ -483,11 +521,17 @@
   }
 
   .arm:is([data-zone="passive"], [data-zone="middle"]) .flame {
-    top: -7px;
+    top: calc(-6.5px - var(--thick) / 2);
   }
 
   .arm[data-zone="active"] .flame {
-    bottom: -7px;
+    bottom: calc(-6.5px - var(--thick) / 2);
+  }
+
+  /* The chosen flame is larger; it grows back over its arm, never into the words. */
+  .arm[data-lit="true"] .flame {
+    transform: scale(1.5);
+    transform-origin: 100% 50%;
   }
 
   .arm[data-empty="true"] .flame {
@@ -522,9 +566,14 @@
     color: var(--ink);
   }
 
+  /* Two verbs in one binyan share the lit row: the other one steps back. */
+  .menorah-row:has([aria-current]) .verb:not([aria-current], :hover) {
+    color: var(--muted);
+  }
+
   .verb[aria-current],
   .verb[aria-current] .meaning {
-    color: var(--lit);
+    color: color-mix(in oklab, var(--lit) 80%, var(--ink));
   }
 
   .verb:focus-visible,
@@ -554,6 +603,17 @@
   }
 
   @media (forced-colors: active) {
+    .menorah-row:has([aria-current])::before {
+      forced-color-adjust: none;
+      background: none;
+      border: solid Highlight;
+      border-width: 2px 0;
+    }
+
+    .verb[aria-current] {
+      text-decoration: underline;
+    }
+
     .verb:focus-visible,
     .form:focus-visible,
     .row-link:focus-visible,
