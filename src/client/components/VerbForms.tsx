@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { Fragment, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { SLOTS } from '../../../content/endings';
 import { plain } from '../../shared/hebrew';
 import type { FormSlot, RootNote, Tense, VerbView } from '../../shared/types';
@@ -15,6 +15,9 @@ import TenseTabs, { byNumber, PersonLabel, TENSES, tenseOf } from './TenseTabs';
 export const TWO_COLUMNS = '(min-width: 56.3125rem) and (max-width: 75rem), (min-width: 106.3125rem)';
 
 const SLOT_ORDER = new Map(SLOTS.map((s, i) => [s, i]));
+
+/** The sentences of a comment, each for a row of its own. */
+export const sentences = (comment: string): string[] => comment.split(/(?<=[.!?])\s+/);
 
 /** The tense tab the user is on, and the open form and verb it was decided for. */
 export interface TabState { chosen: Tense | null; selected: FormSlot | null; verbId: number }
@@ -128,18 +131,29 @@ export default function VerbForms({ verb, selected, onFormTap, onFormClose, note
 
   return (
     <section aria-label={text.verb.formsOf(verb.lemma)} className="space-y-4">
-      <header className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
-        <h2 className="flex items-baseline gap-x-5">
-          <span className="text-[2rem] leading-tight" dir="rtl" lang="he">
-            {verb.lemma}
-          </span>
-          <span className="font-medium">{text.binyan[verb.binyan].name}</span>
-        </h2>
-        <VerbMeaning verb={verb} className="text-muted" />
-        <a href={verb.sourceUrl} target="_blank" rel="noopener" className="text-link text-sm text-muted">
-          {text.verb.source}
-        </a>
-        {verb.comment && <p className="max-w-[68ch] basis-full text-muted"><HebrewInText text={verb.comment} /></p>}
+      <header className="verb-head">
+        <div className="verb-name">
+          <h2 className="flex flex-row-reverse flex-wrap items-baseline gap-x-5">
+            <span className="text-[2rem] leading-tight" dir="rtl" lang="he">
+              {verb.lemma}
+            </span>
+            <span className="font-medium">{text.binyan[verb.binyan].name}</span>
+          </h2>
+          <VerbMeaning verb={verb} className="text-muted" />
+          <a href={verb.sourceUrl} target="_blank" rel="noopener" className="text-link text-sm text-muted">
+            {text.verb.source}
+          </a>
+        </div>
+        {verb.comment && (
+          <p className="verb-comment space-y-1 text-muted">
+            {sentences(verb.comment).map((sentence, i) => (
+              <Fragment key={i}>
+                {i > 0 && ' '}
+                <span className="block"><HebrewInText text={sentence} /></span>
+              </Fragment>
+            ))}
+          </p>
+        )}
       </header>
       {active && (
         <TenseTabs tenses={tenses.map((t) => t.id)} active={active.id} onChoose={choose}>

@@ -41,14 +41,14 @@ function RootHeading({ root }: { root: RootView }) {
   const text = useText();
   const filled = new Set(root.verbs.map((v) => v.binyan)).size;
   return (
-    <header className="flex flex-wrap items-baseline gap-x-6">
+    <>
       <h1 className="large-letters text-[2.75rem] leading-tight font-medium" dir="rtl" lang="he">
         {root.radicals.length > 0 ? <RootLetters radicals={root.radicals} /> : root.root}
       </h1>
       <p className="text-muted">
         {text.root.inBinyanim(filled)}
       </p>
-    </header>
+    </>
   );
 }
 
@@ -177,7 +177,7 @@ export default function RootPage({ route, initial, navigate }: {
     <DataLangProvider lang={loaded.lang}>
       {failure}
       <div className={verb ? 'cols cols-open' : 'cols'}>
-        <div className="lg:pt-4">
+        <div className="root-head lg:pt-4">
           <RootHeading root={root} />
           <RootNotes notes={root.notes} highlight={highlight} />
         </div>
