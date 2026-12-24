@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type SubmitEvent } from 'react';
+import { useEffect, useId, useRef, useState, type SubmitEvent } from 'react';
 import { fetchSearch } from '../api';
 import { splitLang, type Lang } from '../../shared/lang';
 import { useText } from '../lang';
@@ -33,7 +33,7 @@ export async function searchOnScreen(query: string, onScreen: () => Lang, search
 /** Where the search messages sit: under the field in the page flow, or floating under it in the header. */
 const FEEDBACK = {
   flow: 'mt-1',
-  float: 'absolute left-0 top-full mt-1 rounded-md bg-white px-2 py-1 shadow-md dark:bg-stone-900',
+  float: 'absolute inset-x-0 top-full mt-px bg-page py-1.5',
 };
 
 export default function SearchBox({ navigate, initial = '', onResults, onDone, compact = false }: {
@@ -53,6 +53,7 @@ export default function SearchBox({ navigate, initial = '', onResults, onDone, c
   const [state, setState] = useState<'idle' | 'loading' | 'error'>('idle');
   const guard = useRef(createLatestGuard());
   const field = useRef<HTMLInputElement>(null);
+  const fieldId = useId();
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
     const g = guard.current;
@@ -78,7 +79,8 @@ export default function SearchBox({ navigate, initial = '', onResults, onDone, c
       // A match on the root already shown stays in place: the root page brings the opened form into view itself.
       const sameRoot = target.name === 'root' && !leftPage;
       navigate(target, sameRoot ? { scroll: false } : undefined);
-      if (sameRoot) requestReveal(hrefFor(target, lang));
+      // On another root only a matched form is worth leaving the top of the page for.
+      if (target.name === 'root' && (sameRoot || target.form)) requestReveal(hrefFor(target, lang));
       onDone?.(!!form.current?.contains(document.activeElement), leftPage);
     } catch {
       if (guard.current.isLatest(id)) setState('error');
@@ -86,32 +88,25 @@ export default function SearchBox({ navigate, initial = '', onResults, onDone, c
   }
 
   return (
-    <form ref={form} role="search" aria-label={compact ? text.site : undefined} onSubmit={submit} className={`relative w-full min-w-0 ${compact ? 'max-w-md' : 'max-w-xl'}`}>
-      {/* A borderless filled field with the search icon inside and its own clear button; focus shows as a solid ring
-          (sky-700 / sky-300, ≥3:1 against the field and page). The transparent outline is invisible in normal colours
-          and is what forced-colors mode paints, since it drops the ring's box-shadow. */}
-      <div className="relative">
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 20 20"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          className={`pointer-events-none absolute top-1/2 -translate-y-1/2 text-stone-500 dark:text-stone-400 ${compact ? 'left-3.5 size-4' : 'left-4 size-5'}`}
-        >
-          <circle cx="8.5" cy="8.5" r="5.5" />
-          <path d="m13 13 4 4" />
-        </svg>
+    <form ref={form} role="search" aria-label={compact ? text.site : undefined} onSubmit={submit} className={`relative w-full min-w-0 ${compact ? '' : 'max-w-2xl'}`}>
+      {/* Text on a line, like every control: the line lights up while the field is in use. */}
+      <div className={`control field ${compact ? '' : 'field-page'}`}>
+        <label htmlFor={fieldId}>
+          <svg aria-hidden="true" viewBox="0 0 20 20" className="icon">
+            <circle cx="8.5" cy="8.5" r="5.5" />
+            <path d="m13 13 4 4" />
+          </svg>
+        </label>
         <input
+          id={fieldId}
           type="search"
+          name="q"
           dir="auto"
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder={text.placeholder}
           aria-label={text.label}
           ref={field}
-          className={`w-full appearance-none text-ellipsis rounded-full border-0 bg-stone-100 [&::-webkit-search-cancel-button]:hidden text-stone-900 transition-colors placeholder:text-stone-600 hover:bg-stone-200/70 focus:bg-white focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-sky-700 dark:bg-stone-800/80 dark:text-stone-100 dark:placeholder:text-stone-400 dark:hover:bg-stone-800 dark:focus:bg-stone-900 dark:focus-visible:ring-sky-300 ${compact ? 'min-h-11 pl-10 pr-11 sm:text-sm' : 'min-h-14 pl-12 pr-14 text-lg shadow-sm'}`}
         />
         {q !== '' && (
           <button
@@ -124,17 +119,17 @@ export default function SearchBox({ navigate, initial = '', onResults, onDone, c
               setQ('');
               field.current?.focus();
             }}
-            className={`absolute top-1/2 inline-flex -translate-y-1/2 items-center justify-center rounded-full text-stone-500 hover:bg-stone-200 hover:text-stone-800 focus-visible:outline-2 focus-visible:outline-sky-700 dark:text-stone-400 dark:hover:bg-stone-700 dark:hover:text-stone-100 dark:focus-visible:outline-sky-300 ${compact ? 'right-1.5 size-8' : 'right-2.5 size-10'}`}
+            className="control icon-control"
           >
-            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="size-4">
+            <svg aria-hidden="true" viewBox="0 0 20 20" className="icon">
               <path d="m6 6 8 8M14 6l-8 8" />
             </svg>
           </button>
         )}
       </div>
       {/* In the header the messages float under the field, so the sticky header keeps its height. */}
-      {state === 'loading' && <p role="status" className={`text-sm text-stone-600 dark:text-stone-300 ${FEEDBACK[compact ? 'float' : 'flow']}`}>{text.searching}</p>}
-      {state === 'error' && <p role="alert" className={`text-sm text-red-700 dark:text-red-300 ${FEEDBACK[compact ? 'float' : 'flow']}`}>{text.failed}</p>}
+      {state === 'loading' && <p role="status" className={`text-sm text-muted ${FEEDBACK[compact ? 'float' : 'flow']}`}>{text.searching}</p>}
+      {state === 'error' && <p role="alert" className={`text-sm text-danger ${FEEDBACK[compact ? 'float' : 'flow']}`}>{text.failed}</p>}
     </form>
   );
 }

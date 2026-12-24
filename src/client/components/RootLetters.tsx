@@ -10,7 +10,7 @@ export default function RootLetters({ radicals, className = '' }: { radicals: re
         const k = i + 1;
         return (
           <span key={i}>
-            {i > 0 && <span className="text-stone-500 dark:text-stone-400">־</span>}
+            {i > 0 && <span className="text-muted">־</span>}
             <span className={isRadical(k) ? RADICAL_TEXT[k] : ''} data-radical={k} title={letter(k)}>
               {r}
             </span>

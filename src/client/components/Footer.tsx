@@ -3,9 +3,9 @@ import { useText } from '../lang';
 export default function Footer() {
   const text = useText();
   return (
-    <footer className="mt-12 border-t border-stone-200 dark:border-stone-700 py-6 text-center text-sm text-stone-600 dark:text-stone-300">
+    <footer className="mt-18 border-t border-rule py-6 text-sm text-muted">
       {`${text.footer} (`}
-      <a className="underline" href="https://www.pealim.com">
+      <a className="text-link" href="https://www.pealim.com">
         pealim.com
       </a>
       )

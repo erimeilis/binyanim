@@ -30,7 +30,7 @@ const FLAGS: Readonly<Record<Lang, ReactNode>> = {
 /** The flag that stands for a language; decoration, so the text beside it names the language. */
 export default function Flag({ lang }: { lang: Lang }) {
   return (
-    <svg aria-hidden="true" viewBox="0 0 24 16" className="h-4 w-6 shrink-0 rounded-xs ring-1 ring-black/15 dark:ring-white/25">
+    <svg aria-hidden="true" viewBox="0 0 24 16" className="h-3.5 w-5.25 shrink-0 rounded-xs">
       {FLAGS[lang]}
     </svg>
   );

@@ -10,16 +10,16 @@ import type { RootCounts, RootListItem, RootStats } from '../../shared/types';
 import BinyanBadge from '../components/BinyanBadge';
 import { listMeaning } from '../../shared/listMeaning';
 
-/** The amber pill a productive count wears, on the letter tiles and in the count lines. */
-const PRODUCTIVE_PILL = 'rounded-full bg-amber-100 px-1.5 font-semibold text-amber-900 dark:bg-amber-950 dark:text-amber-200';
+/** A productive count's colour, under the letters and in the count lines. */
+const PRODUCTIVE = 'text-active';
 
-/** "1,234 roots · 321 productive": a count line for the whole site or one letter; the productive count wears the tile's amber pill. */
+/** "1,234 roots · 321 productive": a count line for the whole site or one letter; the productive count has the colour it has under the letters. */
 function Counts({ roots, productive }: RootCounts) {
   const text = useText();
   return (
-    <p className="text-stone-600 dark:text-stone-300">
-      <span className="font-semibold text-stone-900 dark:text-stone-100">{text.count.number(roots)}</span> {text.count.rootsWord(roots)} ·{' '}
-      <span className={PRODUCTIVE_PILL}>
+    <p className="text-muted">
+      <span className="text-ink">{text.count.number(roots)}</span> {text.count.rootsWord(roots)} ·{' '}
+      <span className={PRODUCTIVE}>
         {text.count.number(productive)}
       </span>{' '}
       {text.roots.productive(productive)} <span className="text-sm">{text.roots.productiveMeans(PRODUCTIVE_MIN)}</span>
@@ -30,18 +30,18 @@ function Counts({ roots, productive }: RootCounts) {
 function RootList({ items, navigate }: { items: RootListItem[]; navigate?: (r: Route) => void }) {
   const written = useDataLang();
   return (
-    <ul className="gap-x-8 sm:columns-2 lg:columns-3">
+    <ul className="columns-[20rem] gap-x-14">
       {items.map((r) => (
-        <li key={r.key} className="break-inside-avoid border-b border-stone-100 dark:border-stone-800 py-1.5">
+        <li key={r.key} className="break-inside-avoid border-b border-rule">
           <Link
             to={{ name: 'root', key: r.key, binyan: null, slug: null, form: null }}
             navigate={navigate}
-            className="flex cursor-pointer items-center gap-2 rounded px-1 hover:bg-stone-100 dark:hover:bg-stone-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-600 dark:focus-visible:ring-stone-400"
+            className="row-link group flex min-h-13 items-center gap-3 py-1"
           >
-            <span className="shrink-0 text-xl" dir="rtl" lang="he">
+            <span className="min-w-20 shrink-0 text-2xl" dir="rtl" lang="he">
               {r.root}
             </span>
-            <span lang={written.attr(r)} className="min-w-0 flex-1 text-sm leading-snug text-stone-600 dark:text-stone-300">
+            <span lang={written.attr(r)} className="meaning min-w-0 flex-1 leading-snug text-muted transition-colors group-hover:text-ink">
               {r.meaning && listMeaning(r.meaning, written.of(r))}
             </span>
             <BinyanBadge count={r.binyanCount} />
@@ -93,11 +93,11 @@ export default function RootsBrowser({ letter, navigate }: { letter: string | nu
   }, [letter, lang]);
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-bold">{`${text.nav.browse} ${text.nav.browseNoun}`}</h1>
+    <div className="space-y-5">
+      <h1 className="page-title">{`${text.nav.browse} ${text.nav.browseNoun}`}</h1>
       {stats && <Counts {...stats} />}
       <p>{text.roots.pick}</p>
-      <nav dir="rtl" className="flex flex-wrap gap-2" aria-label={text.roots.letters}>
+      <nav dir="rtl" className="grid grid-cols-[repeat(auto-fill,minmax(4rem,1fr))] gap-x-3 gap-y-4" aria-label={text.roots.letters}>
         {LETTERS.map((l) => {
           // An older Worker answers without byLetter: the tiles just go without counts.
           const counts = stats?.byLetter?.[l];
@@ -108,18 +108,18 @@ export default function RootsBrowser({ letter, navigate }: { letter: string | nu
               to={{ name: 'roots', letter: l }}
               navigate={navigate}
               current={on}
-              className={`flex min-w-16 flex-col items-center rounded-xl px-2 py-1.5 transition-colors ${on ? 'bg-stone-900 text-white shadow-sm dark:bg-stone-100 dark:text-stone-900' : 'bg-stone-100 hover:bg-stone-200 dark:bg-stone-800/80 dark:hover:bg-stone-700'}`}
+              className="control flex-col justify-center gap-1 pb-2"
             >
-              <span lang="he" className="text-2xl leading-tight">
+              <span lang="he" className={`text-3xl leading-tight ${on ? '' : 'text-ink'}`}>
                 {l}
               </span>
               {counts && (
-                <span dir="ltr" className="flex items-center gap-1 text-xs tabular-nums">
-                  <span className={on ? '' : 'text-stone-600 dark:text-stone-300'}>
+                <span dir="ltr" className="flex items-center gap-1.5 text-[0.8125rem] tabular-nums">
+                  <span className="text-muted">
                     {counts.roots}
                     <span className="sr-only"> {text.count.rootsWord(counts.roots)},</span>
                   </span>
-                  <span className={PRODUCTIVE_PILL}>
+                  <span className={PRODUCTIVE}>
                     {counts.productive}
                     <span className="sr-only"> {text.roots.productive(counts.productive)}</span>
                   </span>
@@ -130,11 +130,11 @@ export default function RootsBrowser({ letter, navigate }: { letter: string | nu
         })}
       </nav>
       {letter && items === null && !error && <p role="status">{text.loading}</p>}
-      {error && <p role="alert" className="text-red-700 dark:text-red-300">{text.roots.failed}</p>}
+      {error && <p role="alert" className="text-danger">{text.roots.failed}</p>}
       {items && items.length === 0 && <p>{text.roots.none}</p>}
       {items && items.length > 0 && (
         <>
-          <h2 className="text-lg font-semibold">
+          <h2 className="section-title pt-6">
             {text.roots.startingWith}{' '}
             <span lang="he" dir="rtl">
               {letter}

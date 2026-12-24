@@ -11,11 +11,13 @@ import Menorah, { Pattern } from '../../src/client/components/Menorah';
 import { parseSlotPerson } from '../../src/client/components/PersonIcon';
 import RootNotes from '../../src/client/components/RootNotes';
 import RootWords, { groupWords, toneOf } from '../../src/client/components/RootWords';
+import { THEME_COLOR } from '../../src/client/theme';
 import { shownHits } from '../../src/client/pages/SearchResults';
 import { autoRoute, searchOnScreen } from '../../src/client/components/SearchBox';
-import VerbForms, { tabFollowing } from '../../src/client/components/VerbForms';
+import VerbForms, { tabFollowing, TWO_COLUMNS } from '../../src/client/components/VerbForms';
+import { zoneOf } from '../../src/client/components/menorahLayout';
 import { slotPattern } from '../../src/client/patternSlots';
-import { AFFIX_BG_SHADE, AFFIX_TEXT, NEUTRAL_TEXT, RADICAL_BORDER, RADICAL_DARK_HEX, RADICAL_DECORATION, RADICAL_HEX, RADICAL_TEXT } from '../../src/client/radicalColors';
+import { RADICAL_TEXT } from '../../src/client/radicalColors';
 import RootPage, { RootNotFound } from '../../src/client/pages/RootPage';
 import type { Route } from '../../src/client/router';
 import type { FormView, RootView, SearchHit, WordView } from '../../src/shared/types';
@@ -95,15 +97,21 @@ describe('Menorah', () => {
     expect(html).toContain('Passive');
     expect(html).toContain('Active');
     expect(html).not.toContain('data-radical');
-    expect(html).toMatch(/<svg[^>]*viewBox="/);
-    expect((html.match(/<svg/g) ?? []).length).toBe(1);
+    expect(html.match(/class="flame"/g)).toHaveLength(7);
   });
-  it('root version: empty arms are dimmed and hold no link; filled arms link to their verb', () => {
+  it('root version: an empty arm is grey, with the bare pattern and its sense in small type, and holds no link; filled arms link to their verb instead', () => {
     const html = renderToString(<Menorah root={dvr} selected={{ binyan: 'piel', slug: '2-ledaber' }} />);
-    expect(html).toMatch(/data-arm="paal" data-empty="true"[^>]*opacity-40/);
+    expect(html).toMatch(/data-arm="paal" data-empty="true"/);
     expect(html).toMatch(/data-arm="piel" data-empty="false"/);
     const paalRow = html.match(/<div[^>]*data-row="paal"[\s\S]*?<\/li>|<li[^>]*data-row="paal"[\s\S]*?<\/li>/)![0];
-    expect(paalRow).toContain('opacity-40');
+    expect(paalRow).toContain(BINYANIM.find((b) => b.id === 'paal')!.sense);
+    expect(paalRow).toMatch(/class="binyan-name text-muted"/);
+    expect(paalRow).toMatch(/<p class="[^"]*text-\[0\.8125rem\]/);
+    expect(paalRow).toContain('CaCaC');
+    expect(paalRow).not.toContain('data-radical');
+    expect(renderToString(<Menorah root={null} selected={null} />)).not.toContain('text-[0.8125rem]');
+    expect(html).not.toContain('opacity-');
+    expect(html).not.toContain(esc(BINYANIM.find((b) => b.id === 'piel')!.sense));
     expect(paalRow).not.toContain('<a');
     expect(html).toContain(`href="/r/${encodeURIComponent('דבר')}/piel/2-ledaber"`);
     expect(html).toMatch(/aria-current="true"[^>]*href="[^"]*\/piel\/2-ledaber"|href="[^"]*\/piel\/2-ledaber"[^>]*aria-current="true"/);
@@ -115,14 +123,15 @@ describe('Menorah', () => {
     expect(pielRow).toContain(RADICAL_TEXT[2]);
     expect(pielRow).toMatch(/>ד<\/span>i<span[^>]*>ב<\/span>e<span[^>]*>ר<\/span>/);
   });
-  it('arm verb entries carry no underline and signal with a hover tint and a focus ring', () => {
+  it('arm verb entries carry no underline; the picked one and its arm light up', () => {
     const html = renderToString(<Menorah root={dvr} selected={{ binyan: 'piel', slug: '2-ledaber' }} />);
-    const links = [...html.matchAll(/<a [^>]*href="[^"]*\/r\/[^"]*"[^>]*class="([^"]*)"/g)].map((m) => m[1]).filter((c) => c.includes('min-h-11'));
+    const links = [...html.matchAll(/<a ([^>]*)>/g)].map((m) => m[1]);
     expect(links.length).toBeGreaterThan(1);
-    for (const c of links) {
-      expect(c).not.toMatch(/underline|decoration|border-b/);
-      for (const cls of ['cursor-pointer', 'rounded', 'hover:bg-white/80', 'dark:hover:bg-stone-800', 'focus-visible:ring-2']) expect(c.split(' ')).toContain(cls);
-    }
+    for (const a of links) expect(a).toContain('class="verb"');
+    expect(links.filter((a) => a.includes('aria-current="true"'))).toHaveLength(1);
+    expect(html.match(/data-lit="true"/g)).toHaveLength(1);
+    expect(html).toMatch(/data-arm="piel"[^>]*data-lit="true"/);
+    expect(renderToString(<Menorah root={dvr} selected={null} />)).not.toContain('data-lit="true"');
   });
   it('no element in src/client underlines Hebrew-bearing links', () => {
     for (const f of ['pages/RootsBrowser.tsx', 'pages/SearchResults.tsx', 'components/BreakdownView.tsx', 'components/Menorah.tsx']) {
@@ -130,7 +139,7 @@ describe('Menorah', () => {
       expect(src, f).not.toMatch(/className="underline|underline decoration-(stone|dotted)|decoration-dotted/);
     }
   });
-  it('marks the slotted radicals as Hebrew and clamps meanings to one line at every width', () => {
+  it('marks the slotted radicals as Hebrew and clamps meanings to two lines at every width', () => {
     const html = renderToString(<Menorah root={dvr} selected={null} />);
     const radicals = [...html.matchAll(/<span [^>]*data-radical="\d"[^>]*>/g)].map((m) => m[0]);
     expect(radicals.length).toBeGreaterThan(0);
@@ -139,15 +148,18 @@ describe('Menorah', () => {
       // No direction of its own: the pattern around it lays every character out right to left.
       expect(s).not.toContain('dir=');
     }
-    expect(html).toContain('line-clamp-1');
+    expect(html).toContain('line-clamp-2');
     expect(html).not.toMatch(/\w+:line-clamp-/);
   });
-  it('draws each arc at its layout level: outer, middle, inner', () => {
+  it('draws each pair of arms from the same place on the stem, and every arm at the middle of its row', () => {
     const html = renderToString(<Menorah root={null} selected={null} />);
-    const rx = (b: string) => Number(html.match(new RegExp(`data-arm="${b}"[\\s\\S]*?d="[^"]* A (\\d+) `))![1]);
-    expect([rx('nifal'), rx('pual'), rx('hufal')]).toEqual([48, 32, 16]);
-    expect([rx('paal'), rx('piel'), rx('hifil')]).toEqual([48, 32, 16]);
-    expect(html).toMatch(/data-arm="hitpael"[\s\S]*?d="M \d+ 350 H \d+"/);
+    const arm = (b: string) => html.match(new RegExp(`data-arm="${b}"[^>]*style="([^"]*)"`))![1];
+    const level = (b: string) => Number(/--level:(\d)/.exec(arm(b))![1]);
+    expect(['nifal', 'pual', 'hufal'].map(level)).toEqual([1, 2, 3]);
+    expect(['paal', 'piel', 'hifil'].map(level)).toEqual([1, 2, 3]);
+    expect(Number(/top:([\d.]+)%/.exec(arm('nifal'))![1])).toBeCloseTo(100 / 14);
+    expect(Number(/bottom:([\d.]+)%/.exec(arm('paal'))![1])).toBeCloseTo(100 / 14);
+    expect(['nifal', 'hitpael', 'paal'].map((b) => zoneOf(b as 'nifal'))).toEqual(['passive', 'middle', 'active']);
   });
   it('shows a 4-radical root\'s pattern unchanged', () => {
     const html = renderToString(<Menorah root={trgm} selected={null} />);
@@ -234,7 +246,6 @@ describe('VerbForms', () => {
       expect(attrs).toContain(`tabindex="${label === title ? 0 : -1}"`);
       expect(panel?.includes('hidden=""')).toBe(label !== title);
     }
-    expect(html.match(/<table[ >]/g)).toHaveLength(1);
     expect(formButtons(html)).toHaveLength(formCount);
   };
 
@@ -258,14 +269,17 @@ describe('VerbForms', () => {
     const piel = dvr.verbs.find((v) => v.binyan === 'piel')!;
     const html = renderToString(<VerbForms verb={piel} selected="past.1s" notes={[]} />);
     expectActiveTab(html, 'Past', piel.forms.filter((f) => f.slot.startsWith('past.')).length);
-    const rows = [...html.matchAll(/<th [^>]*>[\s\S]*?<\/svg>([^<]+)<\/span><\/th>/g)].map((row) => row[1]);
-    const expectedSlots = SLOTS.filter((slot) => slot.startsWith('past.') && piel.forms.some((f) => f.slot === slot));
+    const rows = [...html.matchAll(/<button [^>]*class="form"><span class="who">[\s\S]*?<\/svg>([^<]+)<\/span>/g)].map((row) => row[1]);
+    // Singular first, then plural: the two columns of a wide screen.
+    const inPast = SLOTS.filter((slot) => slot.startsWith('past.') && piel.forms.some((f) => f.slot === slot));
+    const expectedSlots = [...inPast.filter((s) => !s.endsWith('p')), ...inPast.filter((s) => s.endsWith('p'))];
     expect(rows).toEqual(expectedSlots.map((slot) => SLOT_LABEL[slot].split(' · ')[1]));
     expect(rows).toContain('I');
     expect(html.replace(/<[^>]+>/g, '')).toContain(he('דִּבַּרְתִּי'));
     expect(html).toContain(`<span class="${RADICAL_TEXT[1]}" data-radical="1" title="root letter 1">${he('דִּ')}</span>`);
-    expect(html).toContain('<span dir="rtl" lang="he" class="text-sm text-stone-600 dark:text-stone-300">דיברתי</span>');
-    expect(formButtons(html).every(([button]) => button.includes('min-h-11'))).toBe(true);
+    expect(html).toContain('<span dir="rtl" lang="he" class="hand">דיברתי</span>');
+    // Every form has its handwritten word, spelled as people write it.
+    expect(html.match(/class="hand"/g)).toHaveLength(rows.length);
   });
 
   it('opens the Infinitive tab for the infinitive slot', () => {
@@ -283,33 +297,15 @@ describe('VerbForms', () => {
     expectActiveTab(html, 'Future', forms.length - 1);
   });
 
-  it('highlights prefixes and endings inside every form, apart from the pattern letters', () => {
+  it('leaves prefixes, endings and pattern letters in the text colour, each named in a title', () => {
     const piel = dvr.verbs.find((v) => v.binyan === 'piel')!;
-    const html = renderToString(<VerbForms verb={piel} selected="future.1s" notes={[]} />);
-    expectActiveTab(html, 'Future', piel.forms.filter((f) => f.slot.startsWith('future.')).length);
-    const otherSlots = ['present.ms', 'past.1s', 'imperative.2ms', 'infinitive'] as const;
-    const otherTables = otherSlots.map((selected) =>
-      renderToString(<VerbForms verb={piel} selected={selected} notes={[]} />)
-        .replace(/<tr><td [^>]*>[\s\S]*?<\/td><\/tr>/g, ''),
-    );
-    const allTenses = [html, ...otherTables].join('');
-    const parts = (title: string) => [...allTenses.matchAll(new RegExp(`<span class="([^"]*)"(?: data-radical="\\d")? title="${title}">`, 'g'))].map((m) => m[1]);
-    const affixes = [...parts('prefix'), ...parts('ending')];
-    expect(parts('prefix').length).toBeGreaterThan(0);
-    expect(parts('ending').length).toBeGreaterThan(0);
-    for (const c of affixes) {
-      expect(c).toBe(AFFIX_TEXT);
-      for (const cls of ['rounded-sm', 'bg-stone-300', 'px-0.5', 'text-stone-700', 'dark:bg-stone-700', 'dark:text-stone-100']) expect(c.split(' ')).toContain(cls);
-      expect(c).not.toMatch(/underline|decoration/);
+    const all = (['present.ms', 'past.1s', 'future.1s', 'imperative.2ms', 'infinitive'] as const)
+      .map((slot) => renderToString(<VerbForms verb={piel} selected={slot} notes={[]} />)).join('');
+    for (const title of ['prefix', 'ending', 'pattern']) {
+      const parts = [...all.matchAll(new RegExp(`<span([^>]*) title="${title}">`, 'g'))].map((m) => m[1]);
+      expect(parts.length, title).toBeGreaterThan(0);
+      for (const attrs of parts) expect(attrs, title).not.toContain('class=');
     }
-    expect(parts('pattern').length).toBeGreaterThan(0);
-    for (const c of parts('pattern')) {
-      expect(c).toBe(NEUTRAL_TEXT);
-      expect(c).not.toContain('decoration-dotted');
-    }
-    // the breakdown strip under the open form uses the same treatment
-    const strip = html.slice(html.indexOf('data-breakdown'));
-    expect(strip).toContain(`class="text-2xl ${AFFIX_TEXT}"`);
   });
   it('a passive verb shows only the tenses it has', () => {
     const pual = dvr.verbs.find((v) => v.binyan === 'pual')!;
@@ -322,13 +318,17 @@ describe('VerbForms', () => {
     expect(verbMeaning({ ...pual, translation: null })).toBe(he(`passive of לְדַבֵּר (${pual.activeTranslation})`));
     expect(verbMeaning(pual)).toBe(PASSIVE_TRANSLATIONS['2-ledaber']);
   });
-  it('the selected form shows its breakdown under its row', () => {
+  it('the selected form shows its breakdown right after its row, tied to its button', () => {
     const piel = dvr.verbs.find((v) => v.binyan === 'piel')!;
     const html = renderToString(<VerbForms verb={piel} selected="past.1s" notes={[]} />);
     expect(html).toMatch(/aria-expanded="true"[\s\S]*data-breakdown="past.1s"/);
     expect(html.match(/aria-expanded="true"/g)).toHaveLength(1);
     const after = html.slice(html.indexOf('data-breakdown'));
     expect(after).toContain('</svg>we</span>');
+    const id = html.match(/aria-controls="([^"]+)" class="form"/)![1];
+    expect(html).toContain(`<li id="${id}" tabindex="-1" class="opened"`);
+    expect(html).not.toContain('Tap a form');
+    expect(renderToString(<VerbForms verb={piel} selected={null} notes={[]} />)).toContain('Tap a form');
   });
 });
 
@@ -390,7 +390,7 @@ describe('BreakdownView explains irregular roots', () => {
     expect(html).toContain('Root letter 2 is missing from this form.');
     expect(html).toMatch(/href="#note-0"[^>]*>The middle radical of this word disappears/);
     // the two ם/מ parts each carry radical 3
-    const labels = [...html.matchAll(/<span dir="ltr" class="max-w-20[^"]*">([^<]*)<\/span>/g)].map((m) => m[1]);
+    const labels = [...html.matchAll(/<small dir="ltr"[^>]*>([^<]*)<\/small>/g)].map((m) => m[1]);
     expect(labels).toEqual(['root letter 1', 'pattern', 'root letter 3', 'root letter 3']);
 
     const sbbNotes = [
@@ -406,7 +406,7 @@ describe('BreakdownView explains irregular roots', () => {
   });
   it('labels prefixes, pattern letters and endings', () => {
     // the label under each part box of the strip
-    const labels = (html: string) => [...html.matchAll(/<span dir="ltr" class="max-w-20[^"]*">([^<]*)<\/span>/g)].map((m) => m[1]);
+    const labels = (html: string) => [...html.matchAll(/<small dir="ltr"[^>]*>([^<]*)<\/small>/g)].map((m) => m[1]);
     const past = labels(renderToString(<BreakdownView form={form(() => shms, 'past.1s')} binyan="hitpael" slot="past.1s" notes={[]} />));
     expect(past).toContain('pattern');
     expect(past).toContain('ending');
@@ -442,7 +442,7 @@ describe('RootPage', () => {
   it('the heading and the breakdown show the root with one component: coloured letters joined by a maqaf', () => {
     const letters = ([1, 2, 3] as const)
       .map((k) => {
-        const sep = k > 1 ? '<span class="text-stone-500 dark:text-stone-400">־</span>' : '';
+        const sep = k > 1 ? '<span class="text-muted">־</span>' : '';
         return `<span>${sep}<span class="${RADICAL_TEXT[k]}" data-radical="${k}" title="root letter ${k}">${dvr.radicals[k - 1]}</span></span>`;
       })
       .join('');
@@ -460,7 +460,7 @@ describe('RootPage', () => {
   it('without a verb, asks to pick one and shows no forms', () => {
     const html = renderToString(<RootPage route={route(null, null)} initial={dvr} />);
     expect(html).not.toContain('role="tablist"');
-    expect(html).not.toContain('<table');
+    expect(html).not.toContain('class="form"');
     expect(html).toContain('Tap a verb');
   });
   it('a verb the root does not have', () => {
@@ -526,85 +526,76 @@ describe('SearchBox auto-navigation', () => {
   });
 });
 
-describe('radical colours', () => {
-  const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
-  const lum = (h: string) => {
-    const [r, g, b] = rgb(h).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  };
-  const contrast = (a: string, b: string) => {
-    const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
-    return (x + 0.05) / (y + 0.05);
-  };
-  // white, sky-100 and amber-100 (zone tints, note highlight), stone-100 (open form button)
-  const BACKGROUNDS = ['#ffffff', '#e0f2fe', '#fef3c7', '#f5f5f4'];
-  it('four distinct colours, each passing WCAG AA 4.5:1 on every background', () => {
-    const ks = [1, 2, 3, 4] as const;
-    expect(new Set(ks.map((k) => RADICAL_HEX[k])).size).toBe(4);
-    for (const k of ks) for (const bg of BACKGROUNDS) expect(contrast(RADICAL_HEX[k], bg), `${k} on ${bg}`).toBeGreaterThanOrEqual(4.5);
-  });
-  it('every dark radical colour passes WCAG AA 4.5:1 on dark backgrounds', () => {
-    const backgrounds = ['#0c0a09', '#1c1917', '#292524', '#172c3b', '#362714', '#44403b'];
-    for (const [position, hex] of Object.entries(RADICAL_DARK_HEX)) {
-      for (const bg of backgrounds) expect(contrast(hex, bg), `${position} on ${bg}`).toBeGreaterThanOrEqual(4.5);
-    }
-  });
+const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+const lum = (h: string) => {
+  const [r, g, b] = rgb(h).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+/** WCAG contrast of two hex colours. */
+const contrast = (a: string, b: string) => {
+  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+};
+const CSS = readFileSync('src/client/styles.css', 'utf8');
+/** A colour token's hex in one theme, from styles.css. */
+function token(theme: 'light' | 'dark', name: string): string {
+  const block = CSS.match(theme === 'light' ? /:root \{([^}]*)\}/ : /:root\.dark \{([^}]*)\}/)![1];
+  return block.match(new RegExp(`--${name}: (#[0-9a-f]{6});`))![1];
+}
 
-  it('every root-letter text entry has a dark variant', () => {
-    for (const classes of Object.values(RADICAL_TEXT)) expect(classes.split(' ').some((cls) => cls.startsWith('dark:'))).toBe(true);
-  });
+const RADICALS = ['r1', 'r2', 'r3', 'r4'];
+/** Two colours mixed in sRGB, as color-mix does: `share` of the first. */
+const mix = (a: string, b: string, share: number) =>
+  '#' + [0, 1, 2].map((i) => Math.round((rgb(a)[i] * share + rgb(b)[i] * (1 - share)) * 255).toString(16).padStart(2, '0')).join('');
 
-  it('every class uses its position\'s hex', () => {
-    for (const k of [1, 2, 3, 4] as const) {
-      expect(RADICAL_TEXT[k]).toBe(`text-[${RADICAL_HEX[k]}] dark:text-[${RADICAL_DARK_HEX[k]}]`);
-      expect(RADICAL_BORDER[k]).toBe(`border-[${RADICAL_HEX[k]}] dark:border-[${RADICAL_DARK_HEX[k]}]`);
-      expect(RADICAL_DECORATION[k]).toBe(`decoration-[${RADICAL_HEX[k]}] dark:decoration-[${RADICAL_DARK_HEX[k]}]`);
+describe.each(['light', 'dark'] as const)('colour tokens, %s theme', (theme) => {
+  const on = (fg: string, bg: string) => contrast(token(theme, fg), token(theme, bg));
+  const ZONES = ['page', 'passive', 'active'];
+  it('text and root letters pass AA on the page and both menorah zones', () => {
+    for (const bg of ZONES) for (const fg of ['ink', 'muted', ...RADICALS]) expect(on(fg, bg), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+    expect(new Set(RADICALS.map((r) => token(theme, r))).size).toBe(4);
+    expect(on('danger', 'page')).toBeGreaterThanOrEqual(4.5);
+  });
+  it('the colour of the chosen branch passes AA on the page and in its own zone', () => {
+    for (const bg of ['page', 'passive']) expect(on('arm-passive', bg), `passive on ${bg}`).toBeGreaterThanOrEqual(4.5);
+    for (const bg of ZONES) expect(on('active-text', bg), `active on ${bg}`).toBeGreaterThanOrEqual(4.5);
+  });
+  it('large letters and flames pass 3:1', () => {
+    expect(on('r2-large', 'page')).toBeGreaterThanOrEqual(3);
+    for (const [fg, bg] of [['arm-active', 'active'], ['arm-passive', 'passive'], ['arm-middle', 'page']]) expect(on(fg, bg), fg).toBeGreaterThanOrEqual(3);
+  });
+  it('each part of speech reads in its own colour, and in grey, on its wash', () => {
+    const share = Number(CSS.match(theme === 'light' ? /:root \{[^}]*--wash: (\d)%/ : /:root\.dark \{[^}]*--wash: (\d)%/)![1]) / 100;
+    for (const tone of ['noun', 'adjective', 'adverb', 'preposition', 'conjunction', 'numeral', 'pronoun', 'interjection', 'other']) {
+      const wash = theme === 'light' && tone === 'adjective' ? token(theme, 'active') : mix(token(theme, tone), token(theme, 'page'), share);
+      for (const fg of [tone, 'ink', 'muted']) expect(contrast(token(theme, fg), wash), `${fg} on ${tone}`).toBeGreaterThanOrEqual(4.5);
     }
   });
 });
 
-describe('neutral text contrast (Tailwind v4 oklch stone values)', () => {
-  // Read the colours from the installed Tailwind theme, convert OKLCH → sRGB (8-bit, as rendered), then WCAG contrast.
-  const theme = readFileSync('node_modules/tailwindcss/theme.css', 'utf8');
-  const stone = (n: number): number[] => {
-    const m = theme.match(new RegExp(`--color-stone-${n}: oklch\\(([\\d.]+)% ([\\d.]+) ([\\d.]+)\\)`))!;
-    const [L, C, h] = [Number(m[1]) / 100, Number(m[2]), (Number(m[3]) * Math.PI) / 180];
-    const [a, b] = [C * Math.cos(h), C * Math.sin(h)];
-    const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
-    const mm = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
-    const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
-    const lin = [
-      4.0767416621 * l - 3.3077115913 * mm + 0.2309699292 * s,
-      -1.2684380046 * l + 2.6097574011 * mm - 0.3413193965 * s,
-      -0.0041960863 * l - 0.7034186147 * mm + 1.707614701 * s,
-    ];
-    return lin.map((c) => {
-      const v = Math.min(1, Math.max(0, c));
-      const e = v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055;
-      const q = Math.round(e * 255) / 255;
-      return q <= 0.04045 ? q / 12.92 : ((q + 0.055) / 1.055) ** 2.4;
-    });
-  };
-  const Y = (c: number[]) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-  const contrast = (fg: number[], bg: number[]) => {
-    const [x, y] = [Y(fg), Y(bg)].sort((p, q) => q - p);
-    return (x + 0.05) / (y + 0.05);
-  };
-  const WHITE = [1, 1, 1];
-  const shade = (cls: string) => Number(cls.match(/text-stone-(\d+)/)![1]);
-  it('prefix/ending text on its tint chip passes AA, and the chip stays distinct on white and stone-100', () => {
-    expect(AFFIX_TEXT).toContain(`bg-stone-${AFFIX_BG_SHADE}`);
-    expect(contrast(stone(shade(AFFIX_TEXT)), stone(AFFIX_BG_SHADE))).toBeGreaterThanOrEqual(4.5);
-    for (const bg of [WHITE, stone(100)]) expect(contrast(stone(AFFIX_BG_SHADE), bg)).toBeGreaterThanOrEqual(1.3);
+it('the forms count as two columns exactly when the stylesheet sets two', () => {
+  expect(CSS).toContain(`@media ${TWO_COLUMNS} {\n    .two-up {\n      grid-template-columns: repeat(2,`);
+});
+
+describe('one style for every control', () => {
+  const FILES = ['App.tsx', ...readdirSync('src/client/components').map((c) => `components/${c}`), ...readdirSync('src/client/pages').map((c) => `pages/${c}`)];
+  it('no component draws a box, a corner or a focus ring of its own', () => {
+    for (const f of FILES) {
+      const src = readFileSync(`src/client/${f}`, 'utf8');
+      // The flag's corners are part of the drawing.
+      if (f !== 'components/Flag.tsx') expect(src, f).not.toMatch(/\brounded-|\bshadow-|focus-visible:ring/);
+      expect(src, f).not.toMatch(/["'` ]border(?=["'` ])/);
+    }
   });
-  it('dark prefix/ending text passes AA and the chip stays distinct on dark form rows', () => {
-    expect(contrast(stone(100), stone(700))).toBeGreaterThanOrEqual(4.5);
-    for (const bg of [stone(950), stone(900), stone(800)]) expect(contrast(stone(700), bg)).toBeGreaterThanOrEqual(1.3);
+  it('no component names a palette grey: greys are tokens, so both themes stay in step', () => {
+    for (const f of FILES) expect(readFileSync(`src/client/${f}`, 'utf8'), f).not.toMatch(/(?:bg|text|border|ring|fill|stroke)-(?:stone|slate|gray|zinc|neutral)-\d/);
   });
-  it('the everyday spelling (small text) passes AA on white and stone-100', () => {
-    for (const bg of [WHITE, stone(100)]) expect(contrast(stone(600), bg)).toBeGreaterThanOrEqual(4.5);
-    // the old stone-500 failed on stone-100
-    expect(contrast(stone(500), stone(100))).toBeLessThan(4.5);
+  it('the pre-paint script and the browser chrome use the page colour of each theme', () => {
+    const html = readFileSync('index.html', 'utf8');
+    for (const theme of ['light', 'dark'] as const) {
+      expect(THEME_COLOR[theme]).toBe(token(theme, 'page'));
+      expect(html.split(token(theme, 'page')).length - 1, theme).toBeGreaterThanOrEqual(2);
+    }
   });
 });
 
@@ -666,11 +657,11 @@ describe('RootWords', () => {
 
   it('tints each part of speech its own way, and unknown ones in grey', () => {
     const parts = ['noun', 'adjective', 'adverb', 'preposition', 'pronoun', 'conjunction', 'cardinal numeral', 'interjection'];
-    expect(new Set(parts.map((p) => toneOf(p).card)).size).toBe(parts.length);
+    expect(new Set(parts.map((p) => toneOf(p))).size).toBe(parts.length);
     expect(toneOf(null)).toEqual(toneOf('particle'));
     const html = renderToString(<RootWords words={[word('n', 'noun'), word('a', 'adjective')]} />);
-    expect(html).toContain('bg-blue-100');
-    expect(html).toContain('bg-amber-100');
+    expect(html).toContain('--tone:var(--noun)');
+    expect(html).toContain('--tone:var(--adjective)');
   });
 
   it('renders nothing for a root without words', () => {

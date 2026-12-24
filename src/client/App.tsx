@@ -15,8 +15,8 @@ import { LangProvider, useText } from './lang';
 import { pageKey, useRoute, type Routing } from './router';
 import type { SearchHit } from '../shared/types';
 
-/** Tailwind's sm breakpoint (40rem): from here the header search is inline, below it a phone overlay. */
-const SM_UP = '(min-width: 40rem)';
+/** Tailwind's md breakpoint (48rem): from here the header search is inline, below it a phone overlay. */
+const MD_UP = '(min-width: 48rem)';
 
 export default function App() {
   const routing = useRoute();
@@ -38,9 +38,10 @@ function Site({ route, lang, navigate, switchLang }: Routing) {
   // The page the phone search overlay was opened on: leaving that page closes it.
   const [searchOpenOn, setSearchOpenOn] = useState<string | null>(null);
   const page = pageKey(route);
-  // Home and an empty search page have no header search, so the overlay can never be open (or anything inert) there.
-  const headerSearch = route.name !== 'home' && !(route.name === 'search' && !route.q.trim());
-  const searchOpen = headerSearch && searchOpenOn === page;
+  // An empty search page has its own box and no header search. Home has its own on a phone, so the phone overlay is not offered there.
+  const headerSearch = !(route.name === 'search' && !route.q.trim());
+  const overlay = headerSearch && route.name !== 'home';
+  const searchOpen = overlay && searchOpenOn === page;
   // A search finishing later reads the overlay state of that moment, not of the render that started it.
   const searchOpenNow = useRef(searchOpen);
   searchOpenNow.current = searchOpen;
@@ -48,12 +49,19 @@ function Site({ route, lang, navigate, switchLang }: Routing) {
   useEffect(() => setSearchOpenOn(null), [page]);
   // Closing the overlay remounts the box: a search still in flight is dropped, not navigated to later.
   const [closes, setCloses] = useState(0);
+  // What was typed when a new layout swapped the search field: the field that replaces it starts with this.
+  const [draft, setDraft] = useState<{ page: string; q: string } | null>(null);
+  const kept = draft?.page === page ? draft.q : undefined;
+  useEffect(() => setDraft(null), [page]);
+  const pageNow = useRef(page);
+  pageNow.current = page;
   const searchTrigger = useRef<HTMLButtonElement>(null);
   // The trigger is inert while covered, so it can take focus back only after the overlay has closed.
   const refocusTrigger = useRef(false);
   const closeSearch = () => {
     refocusTrigger.current = true;
     setSearchOpenOn(null);
+    setDraft(null);
     setCloses((n) => n + 1);
   };
   useEffect(() => {
@@ -82,119 +90,126 @@ function Site({ route, lang, navigate, switchLang }: Routing) {
     focusMain.current = false;
     mainRef.current?.focus({ preventScroll: true });
   });
-  // Crossing the sm breakpoint (rotating, resizing) resets the header search: widening ends the phone overlay, so no
+  // Crossing the md breakpoint (rotating, resizing) resets the header search: widening ends the phone overlay, so no
   // visible control stays inert; narrowing hides the inline field, so a search still in flight is dropped (remount).
+  // Widening hides the home page's own field, which is dropped the same way. The typed text stays.
+  const homeSearch = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const wide = window.matchMedia(SM_UP);
+    const wide = window.matchMedia(MD_UP);
+    const isSearch = (el: Element | null) =>
+      !!el && (el === searchTrigger.current || !!searchArea.current?.contains(el) || !!homeSearch.current?.contains(el));
+    // Chrome takes focus from a control the new width hides before it reports the change, so that loss is remembered.
+    let hiddenWithFocus = false;
+    const onFocusOut = ({ target }: FocusEvent) => {
+      hiddenWithFocus = target instanceof Element && isSearch(target) && target.getClientRects().length === 0;
+    };
+    const onFocusIn = () => {
+      hiddenWithFocus = false;
+    };
     const end = () => {
-      // Focus in the search controls (field, Search, Close) follows to the control that stays visible; elsewhere it stays put.
-      const at = document.activeElement;
-      const hadFocus = !!at && (at === searchTrigger.current || !!searchArea.current?.contains(at));
+      // Focus in the search controls (either field, Search, Close) follows to the control that stays visible; elsewhere it stays put.
+      const hadFocus = hiddenWithFocus || isSearch(document.activeElement);
+      hiddenWithFocus = false;
       setSearchOpenOn(null);
-      if (!wide.matches) setCloses((n) => n + 1);
+      const hides = wide.matches ? homeSearch.current : searchArea.current;
+      if (hides) {
+        setDraft({ page: pageNow.current, q: hides.querySelector('input')?.value ?? '' });
+        setCloses((n) => n + 1);
+      }
       if (hadFocus) {
         requestAnimationFrame(() => {
-          if (wide.matches) searchArea.current?.querySelector('input')?.focus();
-          else searchTrigger.current?.focus();
+          const field = (wide.matches ? searchArea : homeSearch).current?.querySelector('input');
+          (field ?? searchTrigger.current)?.focus();
+          field?.setSelectionRange(field.value.length, field.value.length);
         });
       }
     };
     wide.addEventListener('change', end);
-    return () => wide.removeEventListener('change', end);
+    document.addEventListener('focusout', onFocusOut);
+    document.addEventListener('focusin', onFocusIn);
+    return () => {
+      wide.removeEventListener('change', end);
+      document.removeEventListener('focusout', onFocusOut);
+      document.removeEventListener('focusin', onFocusIn);
+    };
   }, []);
   useEffect(() => {
     if (route.name === 'notFound') document.title = text.title.notFound;
   }, [route, text]);
   return (
-    <div className="min-h-screen">
+    <div className="flex min-h-screen flex-col">
       {/* One row at every width, so its height is fixed (the scroll offset in styles.css matches it) and the
-          DOM order — logo, search, Browse roots, language, theme — is also the visual order for keyboard focus. */}
-      <header className="sticky top-0 z-20 border-b border-stone-200 bg-white/95 backdrop-blur dark:border-stone-800 dark:bg-stone-950/95">
-        <div className="relative mx-auto flex h-15 max-w-6xl items-center gap-2 px-4 sm:gap-5 sm:px-6 lg:px-8">
+          DOM order — logo, Browse roots, search, language, theme — is also the visual order for keyboard focus. */}
+      <header className="site-header sticky top-0 z-20 border-b border-rule bg-page">
+        <div className="frame relative flex h-13 items-center gap-[min(1rem,3vw)] sm:gap-8">
           <div inert={searchOpen} className="shrink-0">
-          <Link
-            to={{ name: 'home' }}
-            navigate={navigate}
-            className="inline-flex min-h-11 w-fit shrink-0 items-center gap-2 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 dark:focus-visible:outline-sky-300"
-          >
-            <Logo />
-          </Link>
+            <Link to={{ name: 'home' }} navigate={navigate} className="flex min-h-11 items-center gap-2.5">
+              <Logo />
+            </Link>
           </div>
-          <div className="flex flex-1 justify-end">
-            {/* Home and an empty search page show their own search box, so the header has none there. */}
-            {headerSearch && (
-              <>
-                {/* Phones: a search icon that opens the field over the header row. */}
-                <button
-                  ref={searchTrigger}
-                  inert={searchOpen}
-                  type="button"
-                  aria-label={text.search.label}
-                  aria-expanded={searchOpen}
-                  onClick={() => {
-                    // Reveal and focus within the tap itself: iOS Safari opens the keyboard only for focus inside the gesture.
-                    flushSync(() => setSearchOpenOn(page));
-                    searchArea.current?.querySelector('input')?.focus();
-                  }}
-                  className="inline-flex size-11 items-center justify-center rounded-full text-stone-700 hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-sky-700 sm:hidden dark:text-stone-200 dark:hover:bg-stone-800 dark:focus-visible:outline-sky-300"
-                >
-                  <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="size-5">
-                    <circle cx="8.5" cy="8.5" r="5.5" />
-                    <path d="m13 13 4 4" />
-                  </svg>
-                </button>
-                <div
-                  ref={searchArea}
-                  className={`${searchOpen ? 'absolute inset-0 z-10 flex items-center gap-2 bg-white px-4 dark:bg-stone-950' : 'hidden'} sm:static sm:z-auto sm:flex sm:w-full sm:justify-end sm:bg-transparent sm:p-0 dark:sm:bg-transparent`}
-                >
-                  {/* On the results page the header box holds the query: the page has no second box.
-                      Keyed by the page (not the open verb or form), so a draft survives taps on one root and a pending search is dropped on leaving. */}
-                  <SearchBox
-                    key={`${page}#${closes}`}
-                    compact
-                    navigate={navigate}
-                    initial={route.name === 'search' ? route.q : undefined}
-                    onResults={onResults}
-                    onDone={searchDone}
-                  />
-                  <button
-                    type="button"
-                    aria-label={text.search.close}
-                    onClick={closeSearch}
-                    className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-stone-700 hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-sky-700 sm:hidden dark:text-stone-200 dark:hover:bg-stone-800 dark:focus-visible:outline-sky-300"
-                  >
-                    <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="size-5">
-                      <path d="m5 5 10 10M15 5 5 15" />
-                    </svg>
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
-          {/* Covered by the phone search overlay: out of reach until it closes. */}
-          <div inert={searchOpen} className="flex shrink-0 items-center gap-1 sm:gap-3">
-            <nav aria-label={text.nav.primary}>
-              <Link
-                to={{ name: 'roots', letter: null }}
+          <nav inert={searchOpen} aria-label={text.nav.primary} className="mr-auto min-w-0 md:shrink-0">
+            <Link to={{ name: 'roots', letter: null }} navigate={navigate} current={route.name === 'roots'} className="control max-w-full">
+              {/* One inline run, so the space after "Browse" stays; under 35rem it reads "Roots". With enlarged text on a
+                  small phone it is cut short, so the controls after it stay on screen. */}
+              <span className="truncate">
+                <span className="hidden min-[35rem]:inline">{`${text.nav.browse} `}</span>
+                <span className="capitalize min-[35rem]:normal-case">{text.nav.browseNoun}</span>
+              </span>
+            </Link>
+          </nav>
+          {overlay && (
+            // Phones: a search icon that opens the field over the header row.
+            <button
+              ref={searchTrigger}
+              inert={searchOpen}
+              type="button"
+              aria-label={text.search.label}
+              aria-expanded={searchOpen}
+              onClick={() => {
+                // Reveal and focus within the tap itself: iOS Safari opens the keyboard only for focus inside the gesture.
+                flushSync(() => setSearchOpenOn(page));
+                searchArea.current?.querySelector('input')?.focus();
+              }}
+              className="control icon-control md:hidden!"
+            >
+              <svg aria-hidden="true" viewBox="0 0 20 20" className="icon">
+                <circle cx="8.5" cy="8.5" r="5.5" />
+                <path d="m13 13 4 4" />
+              </svg>
+            </button>
+          )}
+          {headerSearch && (
+            <div
+              ref={searchArea}
+              className={`${searchOpen ? 'frame absolute inset-0 z-10 flex items-center gap-3 bg-page' : 'hidden'} md:static md:z-auto md:flex md:w-84 md:min-w-0 md:p-0`}
+            >
+              {/* On the results page the header box holds the query: the page has no second box.
+                  Keyed by the page (not the open verb or form), so a draft survives taps on one root and a pending search is dropped on leaving. */}
+              <SearchBox
+                key={`${page}#${closes}`}
+                compact
                 navigate={navigate}
-                current={route.name === 'roots'}
-                className="inline-flex min-h-11 items-center whitespace-nowrap rounded-md px-2 text-sm font-medium text-stone-700 hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-sky-700 aria-current:bg-stone-100 dark:text-stone-200 dark:hover:bg-stone-800 dark:focus-visible:outline-sky-300 dark:aria-current:bg-stone-800"
-              >
-                {/* One inline run, so the space after "Browse" stays; under 480px it reads "Roots". */}
-                <span>
-                  <span className="hidden min-[480px]:inline">{`${text.nav.browse} `}</span>
-                  <span className="capitalize min-[480px]:normal-case">{text.nav.browseNoun}</span>
-                </span>
-              </Link>
-            </nav>
+                initial={kept ?? (route.name === 'search' ? route.q : undefined)}
+                onResults={onResults}
+                onDone={searchDone}
+              />
+              <button type="button" aria-label={text.search.close} onClick={closeSearch} className="control icon-control md:hidden!">
+                <svg aria-hidden="true" viewBox="0 0 20 20" className="icon">
+                  <path d="m5 5 10 10M15 5 5 15" />
+                </svg>
+              </button>
+            </div>
+          )}
+          {/* Covered by the phone search overlay: out of reach until it closes. */}
+          <div inert={searchOpen} className="flex shrink-0 items-center gap-[min(1rem,3vw)] sm:gap-8">
             <LangSwitch onSwitch={switchLang} />
             <ThemeSwitch />
           </div>
         </div>
       </header>
-      <div className="mx-auto max-w-6xl px-4 pt-5 sm:px-6 lg:px-8">
-        <main ref={mainRef} tabIndex={-1} className="focus:outline-none">
-          {route.name === 'home' && <Home navigate={navigate} onResults={onResults} onDone={searchDone} />}
+      <div className="frame flex flex-1 flex-col pt-8">
+        <main ref={mainRef} tabIndex={-1} className="flex-1 focus:outline-none">
+          {route.name === 'home' && <Home navigate={navigate} onResults={onResults} onDone={searchDone} searchRef={homeSearch} searchKey={closes} searchDraft={kept} />}
           {route.name === 'roots' && <RootsBrowser letter={route.letter} navigate={navigate} />}
           {route.name === 'search' && <SearchResults
               q={route.q}
@@ -212,8 +227,8 @@ function Site({ route, lang, navigate, switchLang }: Routing) {
           )}
           {route.name === 'notFound' && (
             <div className="space-y-2">
-              <h1 className="text-2xl font-bold">{text.notFound.heading}</h1>
-              <Link to={{ name: 'home' }} navigate={navigate} className="underline">
+              <h1 className="page-title">{text.notFound.heading}</h1>
+              <Link to={{ name: 'home' }} navigate={navigate} className="text-link">
                 {text.notFound.back}
               </Link>
             </div>

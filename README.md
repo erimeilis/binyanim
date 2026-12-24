@@ -121,4 +121,4 @@ npm run deploy
 
 ## License
 
-[GNU AGPL-3.0-or-later](LICENSE).
+[GNU AGPL-3.0-or-later](LICENSE). The handwriting font, Ktav Yad CLM by Maxim Iorsh ([Culmus project](https://culmus.sourceforge.io)), has its own licence, the [GNU GPL version 2](public/ktav-yad-license.txt); its [source](public/ktav-yad-source.sfd) is included.

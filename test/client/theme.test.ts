@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import ThemeSwitch from '../../src/client/components/ThemeSwitch';
-import { applyTheme, nextTheme, resolveTheme, THEME_COLOR, themePreference } from '../../src/client/theme';
+import { applyTheme, otherTheme, resolveTheme, THEME_COLOR } from '../../src/client/theme';
 
 describe('applyTheme', () => {
   it('sets the dark class and the browser chrome colour from the resolved theme, not the OS', () => {
@@ -21,42 +21,38 @@ describe('applyTheme', () => {
   });
 });
 
-describe('theme preference', () => {
-  it.each([null, '', 'invalid', 'system'])('follows the system for stored value %s', (stored) => {
-    expect(themePreference(stored)).toBe('system');
+describe('theme', () => {
+  it.each([null, '', 'invalid', 'system'])('starts as the device is set for stored value %s', (stored) => {
     expect(resolveTheme(stored, false)).toBe('light');
     expect(resolveTheme(stored, true)).toBe('dark');
   });
 
-  it('honors explicitly stored choices across system changes', () => {
-    expect(themePreference('light')).toBe('light');
-    expect(themePreference('dark')).toBe('dark');
-    for (const systemDark of [false, true]) {
-      expect(resolveTheme('light', systemDark)).toBe('light');
-      expect(resolveTheme('dark', systemDark)).toBe('dark');
+  it('keeps a stored choice whatever the device is set to', () => {
+    for (const deviceDark of [false, true]) {
+      expect(resolveTheme('light', deviceDark)).toBe('light');
+      expect(resolveTheme('dark', deviceDark)).toBe('dark');
     }
   });
 
-  it('cycles from System to Light to Dark and back to System', () => {
-    expect(nextTheme('system')).toBe('light');
-    expect(nextTheme('light')).toBe('dark');
-    expect(nextTheme('dark')).toBe('system');
+  it('switches between light and dark only', () => {
+    expect(otherTheme('light')).toBe('dark');
+    expect(otherTheme('dark')).toBe('light');
   });
 });
 
 describe('theme switch', () => {
   it.each([
-    ['system', 'System', 'Light'],
-    ['light', 'Light', 'Dark'],
-    ['dark', 'Dark', 'System'],
-  ])('renders an icon-only theme button in %s mode', (stored, current, next) => {
-    vi.stubGlobal('window', { localStorage: { getItem: () => stored } });
+    ['light', false, 'Light', 'Dark'],
+    ['dark', false, 'Dark', 'Light'],
+    [null, true, 'Dark', 'Light'],
+  ])('is a sun in light and a moon in dark (stored %s, device dark %s)', (stored, deviceDark, current, next) => {
+    vi.stubGlobal('window', { localStorage: { getItem: () => stored }, matchMedia: () => ({ matches: deviceDark }) });
     try {
       const html = renderToString(createElement(ThemeSwitch));
       const label = `Theme: ${current}. Switch to ${next}`;
       expect(html).toContain(`aria-label="${label}"`);
       expect(html).toContain(`title="${label}"`);
-      expect(html).toMatch(/<button[^>]*><svg aria-hidden="true"[^>]*><path[^>]*><\/path><\/svg><\/button>/);
+      expect(html).toContain(current === 'Light' ? 'd="M14 10a4' : 'd="M17 12A7.5');
     } finally {
       vi.unstubAllGlobals();
     }

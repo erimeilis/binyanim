@@ -15,12 +15,12 @@
           (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
         // Same rule as applyTheme in src/client/theme.ts: the dark class and the browser chrome colour.
         document.documentElement.classList.toggle('dark', dark);
-        document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? '#0c0a09' : '#ffffff');
+        document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? '#1c1c1c' : '#ffffff');
       })();
     </script>
     <style>
-      html { color-scheme: light; background: white; }
-      html.dark { color-scheme: dark; background: #0c0a09; }
+      html { color-scheme: light; background: #ffffff; }
+      html.dark { color-scheme: dark; background: #1c1c1c; }
     </style>
     <title>Binyanimator</title>
   </head>

@@ -2,28 +2,777 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Handwriting beside every form: Ktav Yad CLM (GPL-2, public/ktav-yad-license.txt), Hebrew letters only. */
+@font-face {
+  font-family: "Ktav Yad CLM";
+  src: url("./ktav-yad.otf") format("opentype");
+  font-display: swap;
+  unicode-range: U+0590-05FF;
+}
+
+/* Every colour below switches with the theme, so components name a role (page, line, muted) and never a dark twin. */
+@theme inline {
+  --color-page: var(--page);
+  --color-line: var(--line);
+  --color-rule: var(--rule);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-lit: var(--lit);
+  --color-active: var(--active-text);
+  --color-danger: var(--danger);
+  --color-r1: var(--r1);
+  --color-r2: var(--r2);
+  --color-r3: var(--r3);
+  --color-r4: var(--r4);
+}
+
 @layer base {
   :root {
     color-scheme: light;
-    @apply bg-white text-stone-900;
+    --page: #ffffff;
+    --ink: #262626;
+    --muted: #636363;
+    --line: #a5a5a5;
+    --rule: #d4d4d4;
+    --passive: #f1f8fd;
+    --active: #fff6ea;
+    --arm-passive: #1f6f9f;
+    --arm-middle: #5c5c5c;
+    --arm-active: #dc7000;
+    --active-text: #bc4d00;
+    --danger: #b42318;
+    --r1: #0072b2;
+    --r2: #bc4d00;
+    --r2-large: #e06500;
+    --r3: #007c5b;
+    --r4: #b34481;
+    --noun: #1d4ed8;
+    --adjective: #bc4d00;
+    --adverb: #047857;
+    --preposition: #a21caf;
+    --conjunction: #0e7490;
+    --numeral: #9a3412;
+    --pronoun: #6d28d9;
+    --interjection: #4d7c0f;
+    --other: #57534e;
+    --wash: 4%;
+    /* The colour of the chosen branch: tabs, the chosen verb and form, focus lines. The root page sets data-zone. */
+    --lit: var(--active-text);
+    /* The page frame: one side margin and one column gap for every page. */
+    --page-x: clamp(1.25rem, 5vw, 5rem);
+    --gap: 3rem;
+    --pad: clamp(1.25rem, 2vw, 2.75rem);
+    --round: 1.75rem;
+    --control: 2.75rem;
+    scrollbar-gutter: stable;
+    /* Scroll targets (the forms, #note-* links) stop below the sticky header. */
+    scroll-padding-top: 4.5rem;
+    @apply bg-page font-sans text-ink;
   }
 
   :root.dark {
     color-scheme: dark;
-    @apply bg-stone-950 text-stone-100;
+    --page: #1c1c1c;
+    --ink: #e6e6e6;
+    --muted: #a9a9a9;
+    --line: #6f7072;
+    --rule: #3b3b3b;
+    --passive: #1c262d;
+    --active: #28231b;
+    --arm-passive: #8fc1de;
+    --arm-middle: #bdbdbd;
+    --arm-active: #dcb974;
+    --active-text: #dcb974;
+    --danger: #ff9c92;
+    --r1: #5cb8ff;
+    --r2: #ffab70;
+    --r2-large: #ffab70;
+    --r3: #57d6ac;
+    --r4: #f6a1cc;
+    --noun: #93c5fd;
+    --adjective: #fcd34d;
+    --adverb: #6ee7b7;
+    --preposition: #f0abfc;
+    --conjunction: #67e8f9;
+    --numeral: #fdba74;
+    --pronoun: #c4b5fd;
+    --interjection: #bef264;
+    --other: #d6d3d1;
+    --wash: 5%;
   }
 
-  /* Scroll targets (the forms panel, #note-* links) stop below the sticky header: one fixed-height row (h-15) at every width. */
-  html {
-    scroll-padding-top: 4.5rem;
+  :root[data-zone="passive"] {
+    --lit: var(--arm-passive);
   }
 
+  :root[data-zone="middle"] {
+    --lit: var(--ink);
+  }
+
+  body {
+    font-size: 1.0625rem;
+    line-height: 1.5;
+    /* A word longer than its line (enlarged text on a small phone) breaks instead of widening the page. */
+    overflow-wrap: break-word;
+  }
+
+  button,
+  select {
+    cursor: pointer;
+  }
+
+  /* Keyboard focus on anything without a focus line of its own. */
   :focus-visible {
-    outline: 2px solid var(--color-stone-600);
-    outline-offset: 2px;
+    outline: 2px solid var(--lit);
+    outline-offset: 3px;
+    border-radius: 2px;
   }
 
-  .dark :focus-visible {
-    outline-color: var(--color-stone-400);
+  @media (min-width: 93.8125rem) {
+    :root {
+      --page-x: clamp(1.25rem, 8.5vw, 15rem);
+      --gap: clamp(2rem, 4vw, 6.5rem);
+    }
+  }
+
+  @media (max-width: 37.5rem) {
+    :root {
+      --pad: 1.1rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* ---- the page frame ---- */
+  .frame {
+    width: 100%;
+    padding-inline: var(--page-x);
+  }
+
+  /* Menorah on the left, everything else on the right; one column up to 1200px, in the order of the document. */
+  .cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 2.5rem;
+    column-gap: var(--gap);
+  }
+
+  @media (min-width: 75.0625rem) {
+    .cols {
+      grid-template-columns: minmax(0, 44fr) minmax(0, 56fr);
+      grid-template-rows: auto 1fr;
+    }
+
+    .cols > * {
+      grid-column: 2;
+    }
+
+    .cols > .menorah {
+      grid-column: 1;
+      grid-row: 1 / span 2;
+    }
+
+    /* One column of forms is taller than the menorah: room for it, so the words below keep their place. */
+    .cols-open {
+      min-height: 69rem;
+    }
+  }
+
+  @media (min-width: 93.8125rem) {
+    .cols {
+      grid-template-columns: minmax(0, 38fr) minmax(0, 62fr);
+    }
+  }
+
+  @media (min-width: 106.3125rem) {
+    .cols-open {
+      min-height: 0;
+    }
+  }
+
+  .page-title {
+    font-size: clamp(1.75rem, 1.4rem + 1.4vw, 2.25rem);
+    font-weight: 500;
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+
+  .section-title {
+    font-size: 1.5rem;
+    font-weight: 500;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+  }
+
+  /* Large Hebrew takes the brighter orange; small letters keep the darker one, which passes AA at their size. */
+  .large-letters {
+    --r2: var(--r2-large);
+  }
+
+  .text-link {
+    text-decoration: underline 1px;
+    text-decoration-color: var(--line);
+    text-underline-offset: 0.25em;
+    transition: color 0.15s;
+  }
+
+  .text-link:hover {
+    color: var(--lit);
+    text-decoration-color: currentColor;
+  }
+
+  /* ---- controls: no boxes; everything stands on a thin line, and what is chosen or focused owns a piece of it ---- */
+  .control {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    min-height: var(--control);
+    color: var(--muted);
+    white-space: nowrap;
+    transition: color 0.15s;
+  }
+
+  .control:hover,
+  .control:focus-within {
+    color: var(--ink);
+  }
+
+  .control::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    height: 2px;
+    background: transparent;
+  }
+
+  .control:is([aria-current], [aria-selected="true"]) {
+    color: var(--lit);
+  }
+
+  .control:is([aria-current], [aria-selected="true"])::after,
+  .control:has(input:focus)::after {
+    background: var(--lit);
+  }
+
+  /* Focus is the line below; forced-colors modes repaint that line, so there the outline takes over. */
+  .control:focus-visible,
+  .control :is(input, select):focus-visible {
+    outline-color: transparent;
+    outline-offset: -2px;
+  }
+
+  @media (forced-colors: active) {
+    .control:focus-visible,
+    .control:has(> :is(input, select):focus-visible) {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+
+    .control > :is(input, select):focus-visible {
+      outline: none;
+    }
+
+    .control:not([aria-current], [aria-selected="true"])::after {
+      display: none;
+    }
+
+    .control:is([aria-current], [aria-selected="true"])::after {
+      background: Highlight;
+    }
+  }
+
+  .control:focus-visible::after,
+  .control:has(select:focus-visible)::after {
+    height: 4px;
+    background: var(--lit);
+  }
+
+  .control .icon {
+    width: 1.125rem;
+    height: 1.125rem;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .icon-control {
+    justify-content: center;
+    min-width: 1.5rem;
+  }
+
+  .icon-control .icon {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  /* The header is one line of controls: each fills its height, so their lines are the header's own line. */
+  .site-header .control {
+    height: 3.25rem;
+    margin-bottom: -1px;
+  }
+
+  /* Tabs that do not fit go to another row; every row stands on a line of its own. */
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: clamp(0.8rem, 3.4vw, 2rem);
+    background: repeating-linear-gradient(transparent 0 calc(var(--control) - 1px), var(--rule) calc(var(--control) - 1px) var(--control));
+  }
+
+  @media (max-width: 37.5rem) {
+    .tabs {
+      column-gap: clamp(0.6rem, 2.6vw, 1rem);
+      font-size: clamp(0.8125rem, 3.7vw, 1.0625rem);
+    }
+  }
+
+  .field {
+    display: flex;
+    width: 100%;
+    gap: 0.65rem;
+    cursor: text;
+  }
+
+  .field input {
+    width: 100%;
+    min-width: 0;
+    height: 100%;
+    appearance: none;
+    background: none;
+    color: var(--ink);
+    text-overflow: ellipsis;
+  }
+
+  .field input::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+
+  .field input::-webkit-search-cancel-button {
+    display: none;
+  }
+
+  .field-page {
+    min-height: 3.5rem;
+    box-shadow: inset 0 -1px var(--line);
+  }
+
+  /* ---- the menorah: three flat zones, seven equal rows, thin arms ---- */
+  .menorah {
+    --at: 34%;
+    position: relative;
+    align-self: start;
+    display: grid;
+    overflow: clip;
+    border-radius: var(--round);
+    background: linear-gradient(var(--passive) 0 calc(300% / 7), transparent 0 calc(400% / 7), var(--active) 0);
+  }
+
+  .menorah-rows {
+    display: grid;
+    grid-template-rows: repeat(7, minmax(8rem, 1fr));
+  }
+
+  .menorah-row {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+    margin-inline-start: var(--at);
+    padding: 0.6rem var(--pad) 0.6rem 0.6rem;
+  }
+
+  .menorah .zone {
+    position: absolute;
+    inset-inline-start: var(--pad);
+    font-size: 1rem;
+  }
+
+  /* The drawing: every arm is a box whose left corner is its bend, so its lines stay sharp at any size. */
+  .arms {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: var(--pad);
+    width: calc(var(--at) - var(--pad) - 1.9rem);
+    container-type: size;
+    pointer-events: none;
+  }
+
+  .arm {
+    /* Room for the bends and flames is kept free on the right, less of it when the drawing is small. */
+    --step: calc((100cqw - min(2.5rem, 40cqw)) / 4);
+    --tint: var(--arm-active);
+    position: absolute;
+    right: 0;
+    left: calc(var(--step) * var(--level));
+    border: 0 solid var(--line);
+    border-left-width: 1px;
+  }
+
+  .arm[data-zone="passive"] {
+    --tint: var(--arm-passive);
+    bottom: 50%;
+    border-top-width: 1px;
+    border-top-left-radius: min(5rem, calc(var(--step) + 1.9rem));
+  }
+
+  .arm[data-zone="active"] {
+    top: 50%;
+    border-bottom-width: 1px;
+    border-bottom-left-radius: min(5rem, calc(var(--step) + 1.9rem));
+  }
+
+  .arm[data-zone="middle"] {
+    --tint: var(--arm-middle);
+    left: 0;
+    top: 50%;
+    border-width: 1px 0 0;
+  }
+
+  .arm[data-lit="true"] {
+    z-index: 1;
+    border-color: var(--tint);
+  }
+
+  /* The lit part of the stem, from the base to the chosen arm's bend. */
+  .arm[data-lit="true"]:not([data-zone="middle"])::before {
+    content: "";
+    position: absolute;
+    right: 100%;
+    width: calc(var(--step) * var(--level));
+    border-top: 1px solid var(--tint);
+  }
+
+  .arm[data-zone="passive"]::before {
+    bottom: -1px;
+  }
+
+  .arm[data-zone="active"]::before {
+    top: 0;
+  }
+
+  .menorah-base {
+    position: absolute;
+    left: 0;
+    top: calc(50% - 1.25rem);
+    height: 2.5rem;
+    border-left: 1px solid var(--line);
+  }
+
+  .flame {
+    position: absolute;
+    left: calc(100% - 1px);
+    width: 27px;
+    height: 13px;
+    overflow: visible;
+    fill: var(--tint);
+    stroke: var(--tint);
+    stroke-width: 1;
+  }
+
+  .arm:is([data-zone="passive"], [data-zone="middle"]) .flame {
+    top: -7px;
+  }
+
+  .arm[data-zone="active"] .flame {
+    bottom: -7px;
+  }
+
+  .arm[data-empty="true"] .flame {
+    fill: none;
+  }
+
+  .binyan-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 0.65em;
+  }
+
+  .verb {
+    display: flex;
+    align-items: baseline;
+    gap: 0 0.7em;
+    width: fit-content;
+    max-width: 100%;
+    min-height: 2.25rem;
+    margin-top: 0.35rem;
+    line-height: 1.3;
+    transition: color 0.15s;
+  }
+
+  .verb .meaning {
+    color: var(--muted);
+    transition: color 0.15s;
+  }
+
+  .verb:hover .meaning {
+    color: var(--ink);
+  }
+
+  .verb[aria-current],
+  .verb[aria-current] .meaning {
+    color: var(--lit);
+  }
+
+  .verb:focus-visible,
+  .form:focus-visible,
+  .row-link:focus-visible,
+  :is(.opened, .forms-panel):focus-visible {
+    outline-color: transparent;
+  }
+
+  .opened-form {
+    display: none;
+    align-items: center;
+    gap: 1.2rem;
+    padding-top: 0.75rem;
+    color: var(--ink);
+    font-size: 1.65rem;
+    line-height: 1.35;
+  }
+
+  .opened[data-apart] .opened-form {
+    display: flex;
+  }
+
+  :is(.opened, .forms-panel):focus-visible {
+    border-radius: 0;
+    box-shadow: inset 0 2px var(--lit);
+  }
+
+  @media (forced-colors: active) {
+    .verb:focus-visible,
+    .form:focus-visible,
+    .row-link:focus-visible,
+    :is(.opened, .forms-panel):focus-visible {
+      outline-color: Highlight;
+    }
+  }
+
+  /* The Hebrew is always there; a translation can be missing. */
+  :is(.verb, .row-link):focus-visible > :is([lang="he"], .meaning),
+  .form:focus-visible .who {
+    text-decoration: underline 2px;
+    text-underline-offset: 0.3em;
+  }
+
+  @media (min-width: 93.8125rem) {
+    .menorah {
+      --at: 43%;
+    }
+  }
+
+  @media (max-width: 56.25rem) {
+    .menorah {
+      --at: 36%;
+    }
+  }
+
+  @media (max-width: 37.5rem) {
+    .menorah {
+      --at: 35%;
+    }
+
+    .menorah-rows {
+      grid-template-rows: repeat(7, minmax(9.5rem, 1fr));
+    }
+
+    .menorah-row {
+      padding-inline: 0.4rem 0.8rem;
+    }
+
+    .verb {
+      flex-direction: column;
+    }
+  }
+
+  /* Too narrow for the drawing (a small phone with enlarged text): the words take its place, the zones stay. */
+  @media (max-width: 18rem) {
+    .menorah {
+      --at: 0%;
+    }
+
+    .arms {
+      display: none;
+    }
+
+    .menorah-row {
+      padding: 2.2rem var(--pad);
+    }
+  }
+
+  /* ---- forms: icon and person, the printed form, the handwritten word ---- */
+  .who {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    color: var(--muted);
+    font-size: 0.8125rem;
+    line-height: 1.25;
+    transition: color 0.15s;
+  }
+
+  .form {
+    display: grid;
+    grid-template-columns: 8rem 10rem minmax(0, 1fr);
+    align-items: center;
+    column-gap: 0.6rem;
+    width: 100%;
+    min-height: 3.3rem;
+    text-align: start;
+  }
+
+  .form .print {
+    font-size: 1.65rem;
+    line-height: 1.35;
+  }
+
+  .hand {
+    justify-self: start;
+    color: var(--muted);
+    font-family: "Ktav Yad CLM", cursive;
+    font-size: 1.25rem;
+    line-height: 1.5;
+    transition: color 0.15s;
+  }
+
+  .form:hover :is(.who, .hand),
+  .form[aria-expanded="true"] .hand {
+    color: var(--ink);
+  }
+
+  .form[aria-expanded="true"] .who {
+    color: var(--lit);
+  }
+
+  /* One column: the breakdown opens under its form. Two: singular left, plural right, the breakdown below both. */
+  .two-up {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    column-gap: 3rem;
+  }
+
+  @media (min-width: 56.3125rem) and (max-width: 75rem), (min-width: 106.3125rem) {
+    .two-up {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .two-up > [data-place] {
+      grid-area: var(--row) / var(--col);
+    }
+
+    .two-up > .opened {
+      grid-area: var(--row) / 1 / auto / -1;
+    }
+  }
+
+  @media (min-width: 37.5625rem) {
+    .form .print {
+      --r2: var(--r2-large);
+    }
+  }
+
+  @media (min-width: 56.3125rem) and (max-width: 75rem), (min-width: 106.3125rem) and (max-width: 120rem) {
+    .two-up {
+      column-gap: 1.5rem;
+    }
+
+    .form {
+      grid-template-columns: 7.4rem minmax(7.6rem, min-content) minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 56.25rem) {
+    .form {
+      grid-template-columns: 7.6rem minmax(0, 1fr) auto;
+    }
+  }
+
+  @media (max-width: 37.5rem) {
+    /* The handwritten word goes to a second line when the row is too narrow for both. */
+    .form {
+      display: flex;
+      flex-wrap: wrap;
+      padding-block: 0.3rem;
+    }
+
+    .form .who {
+      flex: none;
+      width: 6.1rem;
+    }
+
+    .form > :nth-child(2) {
+      flex: 1 0 min-content;
+    }
+
+    .form .hand {
+      margin-left: auto;
+    }
+
+    .form .who {
+      gap: 0.35rem;
+    }
+
+    .form .who svg {
+      width: 1.5rem;
+      height: 1.5rem;
+    }
+
+    .form .print {
+      font-size: 1.4rem;
+    }
+  }
+
+  .endings {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+  }
+
+  .endings :is(th, td) {
+    height: 3.1rem;
+    padding: 0;
+    text-align: start;
+    font-weight: 400;
+  }
+
+  .endings th:first-child {
+    width: 8.6rem;
+  }
+
+  /* ---- words: one softly tinted zone per part of speech ---- */
+  .tone {
+    padding: 2.2rem var(--pad) 2.6rem;
+    border-radius: var(--round);
+    background: color-mix(in srgb, var(--tone) var(--wash), var(--page));
+  }
+
+  /* On white a 4% wash of the brown-orange looks grey: the adjectives take the menorah's warm zone colour. */
+  :root:not(.dark) .tone[data-pos="adjective"] {
+    background: var(--active);
+  }
+
+  .tone > h3 {
+    color: var(--tone);
+  }
+
+  .entries {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+    gap: 2.2rem 3.5rem;
   }
 }
