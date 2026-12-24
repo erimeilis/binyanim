@@ -394,8 +394,34 @@
     flex-direction: column;
     justify-content: center;
     min-width: 0;
-    margin-inline-start: var(--at);
-    padding: 0.6rem var(--pad) 0.6rem 0.6rem;
+    overflow: clip;
+    padding: 0.6rem var(--pad) 0.6rem calc(var(--at) + 0.6rem);
+  }
+
+  /* The chosen verb's row lights up from edge to edge, under the drawing. */
+  .menorah-row:has([aria-current])::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: color-mix(in oklab, var(--lit) var(--band), transparent);
+  }
+
+  /* On the light band the root letters need to be deeper to stay as readable as elsewhere. */
+  :root:not(.dark) .menorah-row:has([aria-current]) {
+    --r1: #005f96;
+    --r2: #a04100;
+    --r3: #00684c;
+    --r4: #97366c;
+  }
+
+  /* The zone names stand in the first and last rows, so they can be on the band as well. */
+  :root:not(.dark) .menorah:has([data-row="nifal"] [aria-current]) .zone:first-child {
+    --arm-passive: #1a5c85;
+  }
+
+  :root:not(.dark) .menorah:has([data-row="paal"] [aria-current]) .zone:last-child {
+    --active-text: #a04100;
   }
 
   /* The chosen verb's row lights up from edge to edge, under the drawing; the figure clips what is beyond it. */
@@ -429,6 +455,7 @@
     position: absolute;
     inset-inline-start: var(--pad);
     font-size: 1rem;
+    pointer-events: none;
   }
 
   /* The drawing: every arm is a box whose left corner is its bend, so its lines stay sharp at any size. */
@@ -557,6 +584,23 @@
     transition: color 0.15s;
   }
 
+  /* The whole row opens its verb: the link reaches over all of it, the drawing's side too. It lies over the
+     binyan's name on purpose: a click there opens the verb as well, at the cost of selecting that text. */
+  .verb::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  /* Several verbs share a row: each further one takes it from its own line down. The row clips the rest. */
+  .menorah-row li + li {
+    position: relative;
+  }
+
+  .menorah-row li + li .verb::after {
+    inset: 0 -100vw -100vh;
+  }
+
   .verb .meaning {
     color: var(--muted);
     transition: color 0.15s;
@@ -651,7 +695,7 @@
     }
 
     .menorah-row {
-      padding-inline: 0.4rem 0.8rem;
+      padding-inline: calc(var(--at) + 0.4rem) 0.8rem;
     }
 
     .verb {
