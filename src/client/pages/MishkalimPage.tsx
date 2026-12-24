@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { ACTION_NOUN_PATTERN } from '../../../content/mishkalim';
 import { FAMILIES, SHAPES, type Family, type Shape } from '../../../content/shapes';
 import { fetchShapeCounts } from '../api';
 import HebrewInText from '../components/HebrewInText';
 import Link from '../components/Link';
-import Wheel from '../components/Wheel';
+import Wheel, { FAMILY_TONE } from '../components/Wheel';
 import { useText } from '../lang';
 import type { Navigate } from '../router';
 import type { ShapeCounts } from '../../shared/types';
@@ -13,19 +13,23 @@ import { useMedia } from '../useMedia';
 /** Below this width the wheel draws its inner ring alone and the other patterns follow as lists. */
 const NARROW = '(max-width: 64rem)';
 
-/** The outer patterns by sector, for a narrow screen: the families in wheel order, then the patterns without one. */
+/** The outer patterns by family in wheel order, then the patterns without a family. */
 const OUTER: readonly { family: Family | null; shapes: Shape[] }[] = [...FAMILIES.map((f) => f.id), null]
   .map((family) => ({ family, shapes: SHAPES.filter((s) => s.ring === 'outer' && s.family === family) }))
   .filter((g) => g.shapes.length > 0);
+/** The wheel holds the families' patterns; the patterns without a family are always a list under it. */
+const WITHOUT_FAMILY = OUTER.filter((g) => g.family === null);
 
-function OuterLists({ counts, navigate }: { counts?: ShapeCounts; navigate?: Navigate }) {
+/** Lists of the patterns the wheel does not draw: on a narrow screen its outer ring as well. */
+function OuterLists({ groups, counts, navigate }: { groups: typeof OUTER; counts?: ShapeCounts; navigate?: Navigate }) {
   const text = useText();
   const t = text.mishkalim;
   return (
     <div className="space-y-8">
-      {OUTER.map(({ family, shapes }) => (
+      {groups.map(({ family, shapes }) => (
         <section key={family ?? 'other'} className="space-y-3">
-          <h3 className="text-muted">
+          {/* A section of the page, like the one on plurals after it: a second-level heading. */}
+          <h2 className="text-muted">
             {family ? t.family[family] : t.other}
             {family && (
               <>
@@ -35,7 +39,7 @@ function OuterLists({ counts, navigate }: { counts?: ShapeCounts; navigate?: Nav
                 </bdi>
               </>
             )}
-          </h3>
+          </h2>
           <ul className="flex flex-wrap gap-x-7 gap-y-3">
             {shapes.map((s) => {
               const binyan = s.nouns.map((key) => ACTION_NOUN_PATTERN[key]).find((b) => b !== undefined);
@@ -75,12 +79,26 @@ export function MishkalimContent({ counts, failed = false, narrow = false, navig
       </p>
       {failed && <p role="alert" className="text-danger">{t.failed}</p>}
       <Wheel counts={counts} rings={narrow ? 'inner' : 'both'} navigate={navigate} />
+      {narrow && (
+        // The narrow wheel names its families in Hebrew alone: here each Hebrew name stands by the page's language,
+        // so the colour is not the only thing that ties a name to its part of the wheel.
+        <ul className="wheel-legend flex flex-wrap justify-center gap-x-5 gap-y-1 text-sm text-muted">
+          {FAMILIES.map((f) => (
+            <li key={f.id} className="flex items-center gap-2" style={{ '--tone': `var(${FAMILY_TONE[f.id]})` } as CSSProperties}>
+              <i aria-hidden="true" />
+              <bdi dir="rtl" lang="he" className="text-ink">{f.hebrew}</bdi>
+              {t.family[f.id]}
+            </li>
+          ))}
+        </ul>
+      )}
       <ul className="max-w-[68ch] space-y-1 text-muted">
         <li>{t.tendency}</li>
-        {counts && <li>{t.size}</li>}
+        {/* The narrow wheel sets every label at one size. */}
+        {counts && !narrow && <li>{t.size}</li>}
         {!narrow && <li>{t.outer}</li>}
       </ul>
-      {narrow && <OuterLists counts={counts} navigate={navigate} />}
+      <OuterLists groups={narrow ? OUTER : WITHOUT_FAMILY} counts={counts} navigate={navigate} />
       <section aria-labelledby="plurals-title" className="max-w-[68ch] space-y-3 pt-8">
         <h2 id="plurals-title" className="section-title">
           <HebrewInText text={t.pluralsHeading} />
