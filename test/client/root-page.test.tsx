@@ -15,7 +15,7 @@ import RootWords, { groupWords, toneOf } from '../../src/client/components/RootW
 import { THEME_COLOR } from '../../src/client/theme';
 import { shownHits } from '../../src/client/pages/SearchResults';
 import { autoRoute, searchOnScreen } from '../../src/client/components/SearchBox';
-import VerbForms, { tabFollowing, TWO_COLUMNS } from '../../src/client/components/VerbForms';
+import VerbForms, { sentences, tabFollowing, TWO_COLUMNS } from '../../src/client/components/VerbForms';
 import { zoneOf } from '../../src/client/components/menorahLayout';
 import { slotPattern } from '../../src/client/patternSlots';
 import { RADICAL_TEXT } from '../../src/client/radicalColors';
@@ -70,6 +70,13 @@ describe('RootPage (brief)', () => {
     const page = (binyan: RootRoute['binyan'], slug: string) => renderToString(<RootPage route={route(binyan, slug)} initial={{ ...dvr, verbs }} />);
     expect(page('piel', '2-ledaber')).toContain('The two mean the same.');
     expect(page('hifil', dvr.verbs.find((v) => v.binyan === 'hifil')!.slug)).not.toContain('The two mean the same.');
+  });
+  it('gives every sentence of a comment its own row', () => {
+    expect(sentences("One. לדבר is Pi'el; it is used. Three.")).toEqual(['One.', "לדבר is Pi'el; it is used.", 'Three.']);
+    expect(sentences('The two mean the same.')).toEqual(['The two mean the same.']);
+    const verb = { ...dvr.verbs[0], comment: 'The two mean the same. One is literary.' };
+    const html = renderToString(<VerbForms verb={verb} selected={null} notes={[]} />);
+    expect(html).toContain('<span class="block">The two mean the same.</span> <span class="block">One is literary.</span>');
   });
   it('sets each Hebrew word of a comment apart, so a list of them reads in the order of the sentence', () => {
     const html = renderToString(<HebrewInText text="לדבר, לומר and מתחשק לי (ב-) differ." />);
