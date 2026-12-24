@@ -20,14 +20,33 @@ const svgOf = (html: string) => /<svg[^>]*class="[^"]*wheel[^"]*"[^>]*>.*?<\/svg
 const linkTag = (html: string, id: string) => new RegExp(`<a[^>]*href="/mishkalim/${id}"[^>]*>`).exec(html)![0];
 
 describe('MishkalimContent', () => {
-  it('links every one of the 58 shapes to its page, once, from the wheel', () => {
+  it('links every one of the 58 shapes to its page, once: the 26 with a family from the wheel, the 32 without from the list under it', () => {
     const html = page({ counts });
     const svg = svgOf(html);
+    const list = html.slice(html.indexOf('</svg>'));
     for (const s of SHAPES) {
       expect(linksTo(html, s.id), s.id).toBe(1);
-      expect(linksTo(svg, s.id), s.id).toBe(1);
-      expect(svg, s.id).toContain(s.template);
+      expect(linksTo(svg, s.id), s.id).toBe(s.family ? 1 : 0);
+      expect(s.family ? svg : list, s.id).toContain(s.template);
     }
+    expect(SHAPES.filter((s) => s.family).length).toBe(26);
+    // One list, named "Other patterns".
+    const headings = [...list.matchAll(/<h2 class="text-muted">(.*?)<\/h2>/gs)].map((m) => m[1]);
+    expect(headings).toEqual([TEXT.en.mishkalim.other]);
+    // The list is a section of the page: no heading skips a level under the h1.
+    expect(html).not.toContain('<h3');
+  });
+  it('draws the wheel as a ring table: a coloured piece of the band per family and a cell per pattern, each in its family\'s colour', () => {
+    const svg = svgOf(page({ counts }));
+    expect(svg.split('class="wheel-band"').length - 1).toBe(6);
+    expect(svg.split('class="wheel-cell wheel-cell-inner"').length - 1).toBe(14);
+    expect(svg.split('class="wheel-cell wheel-cell-outer"').length - 1).toBe(12);
+    // The link to a pattern carries its family's colour for its cell.
+    expect(linkTag(svg, 'qattal')).toContain('--tone:var(--noun)');
+    expect(linkTag(svg, 'qittul')).toContain('--tone:var(--conjunction)');
+    // Each cell shows how many words its pattern has.
+    expect(svg).toMatch(new RegExp(`<text class="wheel-count"[^>]*>${counts.qittul.words}</text>`));
+    expect(svgOf(page())).not.toContain('wheel-count');
   });
   it('names each family in Hebrew and in the language of the page, and the neutral sector', () => {
     for (const lang of ['en', 'uk'] as const) {
@@ -63,12 +82,16 @@ describe('MishkalimContent', () => {
     expect(linkTag(html, 'qattal')).not.toContain('action nouns');
     expect(linkTag(html, 'qattal')).toContain(esc(TEXT.en.mishkalim.words(counts.qattal.words)));
     expect(linkTag(page(), 'qattal')).not.toContain('words');
+    // A pattern with no words says so; it is not the same as a count that did not load.
+    const empty = { ...counts, qattal: { words: 0, masculine: 0, masculineOt: 0 } };
+    expect(linkTag(page({ counts: empty }), 'qattal')).toContain(esc(TEXT.en.mishkalim.words(0)));
   });
   it('keeps every link when the counts did not load, and says so', () => {
     const html = page({ failed: true });
     for (const s of SHAPES) expect(linksTo(html, s.id), s.id).toBe(1);
     expect(html).toContain(esc(TEXT.en.mishkalim.failed));
     expect(html).toContain('role="alert"');
+    expect(svgOf(html).split('class="wheel-cell').length - 1).toBe(26);
     // Nothing claims that sizes mean counts when there are none.
     expect(html).not.toContain(esc(TEXT.en.mishkalim.size));
   });
@@ -82,10 +105,20 @@ describe('MishkalimContent', () => {
       if (s.ring === 'outer') expect(lists, s.id).toContain(s.template);
     }
     // One list per sector that has outer shapes: actions, people, instruments, conditions, qualities, other.
-    const headings = [...lists.matchAll(/<h3[^>]*>(.*?)<\/h3>/gs)].map((m) => m[1]);
+    const headings = [...lists.matchAll(/<h2 class="text-muted">(.*?)<\/h2>/gs)].map((m) => m[1]);
     expect(headings).toHaveLength(6);
     expect(headings.at(-1)).toContain(TEXT.en.mishkalim.other);
-    expect(page({ counts }).includes('<h3')).toBe(false);
+    // The narrow wheel names the families in Hebrew alone: a legend gives each name in the page's language.
+    const legend = /<ul class="wheel-legend[^"]*">.*?<\/ul>/s.exec(html)![0];
+    for (const f of FAMILIES) {
+      expect(svg, f.id).toContain(f.hebrew);
+      expect(svg, f.id).not.toContain(TEXT.en.mishkalim.family[f.id]);
+      // Each entry pairs the Hebrew name the wheel shows with the translated one: colour is not the only link.
+      expect(legend, f.id).toMatch(new RegExp(`<bdi dir="rtl" lang="he"[^>]*>${f.hebrew}</bdi>${TEXT.en.mishkalim.family[f.id]}`));
+    }
+    expect(page({ counts })).not.toContain('wheel-legend');
+    // Its labels have one size, so nothing says that size means words.
+    expect(html).not.toContain(esc(TEXT.en.mishkalim.size));
   });
 });
 

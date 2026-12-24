@@ -594,6 +594,29 @@ describe.each(['light', 'dark'] as const)('colour tokens, %s theme', (theme) => 
       for (const fg of [tone, 'ink', 'muted']) expect(contrast(token(theme, fg), wash), `${fg} on ${tone}`).toBeGreaterThanOrEqual(4.5);
     }
   });
+  it('the binyan mark in a wheel cell stands on a rim of the page, where each binyan colour passes 3:1', () => {
+    expect(CSS).toMatch(/\.wheel-mark \{[^}]*stroke: var\(--page\);[^}]*stroke-width: 4px;/);
+    for (const arm of ['arm-active', 'arm-passive', 'arm-middle']) expect(on(arm, 'page'), arm).toBeGreaterThanOrEqual(3);
+  });
+  it('the wheel\'s text passes AA: names on a family\'s full colour, patterns and counts on its cells, also under the pointer', () => {
+    const rule = theme === 'light' ? '\\.wheel' : ':root\\.dark \\.wheel';
+    const share = (name: string) => Number(new RegExp(`\\n  ${rule} \\{[^}]*--${name}: (\\d+)%`).exec(CSS)![1]) / 100;
+    const [typical, common] = [share('typical'), share('common')];
+    // The cells are plainly tinted, the typical ones more.
+    expect(common).toBeGreaterThanOrEqual(0.08);
+    expect(typical).toBeGreaterThan(common);
+    // The tones of FAMILY_TONE in Wheel.tsx.
+    for (const tone of ['noun', 'adverb', 'preposition', 'conjunction', 'adjective', 'pronoun']) {
+      expect(contrast(token(theme, 'page'), token(theme, tone)), `name on ${tone}`).toBeGreaterThanOrEqual(4.5);
+      // The last is a cell under the pointer or the keyboard focus.
+      expect(CSS).toContain('calc(var(--typical) + 10%)');
+      for (const part of [typical, common, typical + 0.1]) {
+        const cell = mix(token(theme, tone), token(theme, 'page'), part);
+        // Patterns and counts are both in the ink: the grey of the page's notes fails on the stronger tints.
+        expect(contrast(token(theme, 'ink'), cell), `ink on ${tone} at ${part}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
 });
 
 it('the forms count as two columns exactly when the stylesheet sets two', () => {
