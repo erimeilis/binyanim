@@ -38,11 +38,17 @@ npm run typecheck
 | Interface texts and explanations | `content/text/en.ts`, `uk.ts`, `ro.ts`. The type in `types.ts` makes a missing text a type error. |
 | Verb meanings | `content/meanings/verbs.ts`, by `<slug>:<active\|passive>` |
 | Meanings of other words | `content/meanings/words.ts`, by slug |
+| Comments on verbs of one root that share a meaning | `content/same-meaning.ts`, by the verbs' `<slug>:<active\|passive>` |
 
-Claude wrote the Ukrainian and Romanian texts and meanings. No native speaker has checked them.
+Claude wrote the Ukrainian and Romanian texts and meanings, and the comments in all three languages. No native speaker
+has checked them.
 
 Each meaning also holds the English one it was written from. The sync puts the meanings in the database and lists every
 one that is missing, or whose English has changed since. The site shows the English meaning where there is no other.
+
+A comment says how two verbs of one root with the same translation differ, or that they do not, in each language where
+their meanings overlap. Parentheses do not count: "to change (something)" and "to change (oneself)" get one. The Worker reads
+the comments from the file, so a changed one needs a deploy, not a sync. The sync lists every pair that has none.
 
 To see edited meanings on a local database that already has data, without a new sync:
 

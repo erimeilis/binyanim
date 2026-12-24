@@ -4,8 +4,10 @@ import { ACTIVE_VERSION_SQL, activeVersionSql } from '../../scripts/sync/emit-sq
 import { baseLetter, plain, withFinalLetters } from '../shared/hebrew';
 import type { Lang } from '../shared/lang';
 import { searchWords } from '../shared/searchWords';
+import { SAME_MEANING } from '../../content/same-meaning';
 import { noteText } from '../../content/text';
 import { PRODUCTIVE_MIN } from '../shared/productive';
+import { shareSense } from '../shared/senses';
 import type { Binyan, Breakdown, Fallback, FormSlot, FormView, RootListItem, RootNote, RootStats, RootView, SearchHit, VerbView, WordView } from '../shared/types';
 
 const MAX_HITS = 50;
@@ -24,6 +26,17 @@ const ENGLISH: Record<Lang, (table: string) => string> = {
   uk: (t) => `(${t}translation_uk IS NULL AND ${t}translation IS NOT NULL)`,
   ro: (t) => `(${t}translation_ro IS NULL AND ${t}translation IS NOT NULL)`,
 };
+const COMMENTS = new Map(SAME_MEANING.flatMap((c) => c.verbs.map((verb) => [verb, c] as const)));
+/**
+ * The comment on a verb that shares a meaning with another of its root. A group is joined over all languages, so in one
+ * of them a verb of it can have a meaning of its own: there it gets no comment. Nor does one whose meaning is still the
+ * English one: the comment is on meanings in the page's language.
+ */
+function commentOn(verb: VerbRow, verbs: readonly VerbRow[], lang: Lang): string | undefined {
+  const group = COMMENTS.get(`${verb.slug}:${verb.voice}`);
+  const shares = !verb.english && verbs.some((v) => v !== verb && !v.english && group?.verbs.includes(`${v.slug}:${v.voice}`) && shareSense(verb.translation, v.translation, lang));
+  return shares ? group?.[lang] : undefined;
+}
 const fallback = (row: { english: number | null }): Fallback => (row.english ? { english: true } : {});
 /** The column a search by meaning looks in, spelled by `searchWords` of the same language. */
 const WORDS_COLUMN: Record<Lang, string> = { en: 'translation_words', uk: 'translation_words_uk', ro: 'translation_words_ro' };
@@ -87,6 +100,7 @@ export async function getRoot(db: D1Database, key: string, lang: Lang = 'en'): P
   const byId = new Map(verbRows.map((v) => [v.id, v]));
 
   const verbs: VerbView[] = verbRows.map((v) => {
+    const comment = commentOn(v, verbRows, lang);
     const active = v.voice === 'passive' && v.active_verb_id !== null ? byId.get(v.active_verb_id) : undefined;
     return {
       id: v.id,
@@ -100,6 +114,7 @@ export async function getRoot(db: D1Database, key: string, lang: Lang = 'en'): P
       activeTranslation: active?.translation ?? null,
       ...(active?.english ? { activeEnglish: true as const } : {}),
       sourceUrl: v.source_url,
+      ...(comment ? { comment } : {}),
       forms: (formsByVerb.get(v.id) ?? []).sort((a, b) => (SLOT_ORDER.get(a.slot) ?? 99) - (SLOT_ORDER.get(b.slot) ?? 99)),
     };
   });

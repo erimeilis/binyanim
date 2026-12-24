@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs';
 import Database from 'better-sqlite3';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { SAME_MEANING } from '../../content/same-meaning';
 import { buildRows, type PealimEntry } from '../../scripts/sync/build-rows';
 import { emitDataSql, emitSwapSql } from '../../scripts/sync/emit-sql';
 import { parsePealimPage } from '../../scripts/sync/pealim-page';
+import type { Lang } from '../../src/shared/lang';
 import type { RootListItem, RootStats, RootView, SearchHit } from '../../src/shared/types';
 import app from '../../src/worker/index';
 import { formSearchSql, getRoot, search as searchDb } from '../../src/worker/queries';
@@ -50,6 +52,30 @@ describe('GET /api/root/:key', () => {
     expect(pual.activeLemma).toBe(root.verbs.find((v) => v.binyan === 'piel')!.lemma);
     expect(root.verbs.find((v) => v.binyan === 'piel')!.activeLemma).toBeNull();
     expect(root.verbs[0].forms[0].slot).toBe('present.ms');
+  });
+  it('carries the comment on a verb that shares a meaning with another of its root in that language', async () => {
+    const db = new Database(':memory:');
+    migrate(db);
+    db.prepare("INSERT INTO roots VALUES (1, 'ארך', 'א־ר־ך', 'ארכ', 'א', '[]', '[]', 3)").run();
+    const add = db.prepare("INSERT INTO verbs VALUES (1, ?, 'ארך', ?, ?, ?, NULL, 'x', 'x', ?, ' ', 'https://example.test', ?, ?, NULL, NULL)");
+    add.run(1, 'paal', 'active', '156-leeroch', 'to last, to endure', 'тривати, продовжуватися', 'a dura, a ține');
+    add.run(2, 'hitpael', 'active', '158-lehitarech', 'to be extended, to last', 'подовжуватися, тривати', 'a se prelungi, a dura');
+    add.run(3, 'hufal', 'passive', '157-lehaarich', 'to be extended, to be prolonged', 'бути продовженим', 'a fi extins, a fi prelungit');
+    add.run(4, 'hifil', 'active', '157-lehaarich', 'to extend, to prolong', 'подовжувати', 'a extinde, a prelungi');
+    db.exec(emitSwapSql(1));
+    const group = SAME_MEANING.find((c) => c.verbs.includes('156-leeroch:active'))!;
+    expect(group.verbs).toContain('157-lehaarich:passive');
+    const comments = async (lang: Lang) =>
+      Object.fromEntries((await getRoot(d1(db), 'ארך', lang))!.verbs.map((v) => [v.binyan, v.comment]));
+    expect(await comments('en')).toEqual({ paal: group.en, hitpael: group.en, hufal: group.en, hifil: undefined });
+    // In Romanian and Ukrainian the Huf'al has a meaning of its own.
+    for (const lang of ['ro', 'uk'] as const) {
+      expect(group[lang]).toBeDefined();
+      expect(await comments(lang)).toEqual({ paal: group[lang], hitpael: group[lang], hufal: undefined, hifil: undefined });
+    }
+    // Two verbs shown in English for want of a translation do not share a Romanian meaning.
+    db.exec("UPDATE verbs SET translation_ro = NULL WHERE binyan IN ('paal', 'hitpael')");
+    expect(Object.values(await comments('ro'))).toEqual([undefined, undefined, undefined, undefined]);
   });
   it('404s on an unknown root', async () => {
     const res = await raw('/api/root/xyz');

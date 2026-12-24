@@ -24,6 +24,8 @@ export interface VerbView extends Fallback {
   /** `activeTranslation` is English because the language asked for has none yet. */
   activeEnglish?: true;
   sourceUrl: string;
+  /** Why it shares a meaning with another verb of its root, in the language asked for (content/same-meaning). */
+  comment?: string;
   forms: FormView[];
 }
 /** A non-verb word with the root (noun, adjective, adverb, …), as its Pealim page describes it. */

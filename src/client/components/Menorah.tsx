@@ -74,7 +74,8 @@ export interface SelectedVerb {
 
 /**
  * The seven-arm binyanim menorah. `root === null` is the home version: every arm shows its pattern with C's and its
- * sense. With a root, each arm shows the pattern with the root slotted in and the root's verbs in that binyan (links);
+ * sense. With a root, each arm shows the pattern with the root slotted in and the root's verbs in that binyan (links),
+ * and the chosen verb's arm the binyan's sense as well;
  * an arm with no verb is grey, with the bare pattern, the binyan's sense in small type (so it cannot be taken for a
  * translation) and an unlit (outlined) flame.
  */
@@ -104,9 +105,10 @@ export default function Menorah({ root, selected, onSelect }: {
                 </span>
                 <Pattern display={info.display.past ?? ''} radicals={unused ? [] : (root?.radicals ?? [])} />
               </div>
-              {verbs.length === 0 ? (
-                <p className={`leading-tight text-muted ${unused ? 'mt-1 text-[0.8125rem]' : ''}`}>{text.binyan[arm.binyan].sense}</p>
-              ) : (
+              {(verbs.length === 0 || arm.binyan === selected?.binyan) && (
+                <p className={`leading-tight text-muted ${root ? 'mt-1 text-[0.8125rem]' : ''}`}>{text.binyan[arm.binyan].sense}</p>
+              )}
+              {verbs.length > 0 && (
                 <ul>
                   {verbs.map((v) => (
                     <li key={v.id}>
