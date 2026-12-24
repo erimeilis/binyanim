@@ -424,33 +424,6 @@
     --active-text: #a04100;
   }
 
-  /* The chosen verb's row lights up from edge to edge, under the drawing; the figure clips what is beyond it. */
-  .menorah-row:has([aria-current])::before {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    inset-block: 0;
-    inset-inline: -100vw 0;
-    background: color-mix(in oklab, var(--lit) var(--band), transparent);
-  }
-
-  /* On the light band the root letters need to be deeper to stay as readable as elsewhere. */
-  :root:not(.dark) .menorah-row:has([aria-current]) {
-    --r1: #005f96;
-    --r2: #a04100;
-    --r3: #00684c;
-    --r4: #97366c;
-  }
-
-  /* The zone names stand in the first and last rows, so they can be on the band as well. */
-  :root:not(.dark) .menorah:has([data-row="nifal"] [aria-current]) .zone:first-child {
-    --arm-passive: #1a5c85;
-  }
-
-  :root:not(.dark) .menorah:has([data-row="paal"] [aria-current]) .zone:last-child {
-    --active-text: #a04100;
-  }
-
   .menorah .zone {
     position: absolute;
     inset-inline-start: var(--pad);
