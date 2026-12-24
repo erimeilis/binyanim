@@ -415,6 +415,15 @@
     --r4: #97366c;
   }
 
+  /* The chosen row also says what its binyan means. Rows are equal, so it gives up its own space for that before all seven grow. */
+  .menorah-row:has([aria-current]) {
+    padding-block: 0.15rem;
+  }
+
+  .menorah-row:has([aria-current]) .verb {
+    margin-top: 0.1rem;
+  }
+
   /* The zone names stand in the first and last rows, so they can be on the band as well. */
   :root:not(.dark) .menorah:has([data-row="nifal"] [aria-current]) .zone:first-child {
     --arm-passive: #1a5c85;

@@ -7,6 +7,7 @@ import { SLOT_LABEL, SLOTS } from '../../content/endings';
 import { HITPAEL_RULE } from '../../content/rules';
 import { breakDown } from '../../src/breakdown/breakdown';
 import BreakdownView from '../../src/client/components/BreakdownView';
+import HebrewInText from '../../src/client/components/HebrewInText';
 import Menorah, { Pattern } from '../../src/client/components/Menorah';
 import { parseSlotPerson } from '../../src/client/components/PersonIcon';
 import RootNotes from '../../src/client/components/RootNotes';
@@ -64,6 +65,17 @@ describe('RootPage (brief)', () => {
     expect(html).toContain('https://www.pealim.com/dict/2-ledaber/');
     expect(html).toMatch(/data-arm="piel"[\s\S]*data-radical="2"/);
   });
+  it('says under the opened verb why another verb of the root means the same', () => {
+    const verbs = dvr.verbs.map((v) => (v.binyan === 'piel' ? { ...v, comment: 'The two mean the same.' } : v));
+    const page = (binyan: RootRoute['binyan'], slug: string) => renderToString(<RootPage route={route(binyan, slug)} initial={{ ...dvr, verbs }} />);
+    expect(page('piel', '2-ledaber')).toContain('The two mean the same.');
+    expect(page('hifil', dvr.verbs.find((v) => v.binyan === 'hifil')!.slug)).not.toContain('The two mean the same.');
+  });
+  it('sets each Hebrew word of a comment apart, so a list of them reads in the order of the sentence', () => {
+    const html = renderToString(<HebrewInText text="לדבר, לומר and מתחשק לי (ב-) differ." />);
+    expect([...html.matchAll(/<bdi dir="rtl" lang="he"[^>]*>([^<]*)<\/bdi>/g)].map((m) => m[1])).toEqual(['לדבר', 'לומר', 'מתחשק לי', 'ב-']);
+    expect(html.replace(/<[^>]*>/g, '')).toBe('לדבר, לומר and מתחשק לי (ב-) differ.');
+  });
   it('lists every verb of an arm', () => {
     const piel = dvr.verbs.find((v) => v.binyan === 'piel')!;
     const two = { ...dvr, verbs: [...dvr.verbs, { ...piel, id: 999, slug: '999-test', lemma: he('לְבַדֵּק') }] };
@@ -111,7 +123,11 @@ describe('Menorah', () => {
     expect(paalRow).not.toContain('data-radical');
     expect(renderToString(<Menorah root={null} selected={null} />)).not.toContain('text-[0.8125rem]');
     expect(html).not.toContain('opacity-');
-    expect(html).not.toContain(esc(BINYANIM.find((b) => b.id === 'piel')!.sense));
+    // An arm with verbs says what its binyan means only while one of them is chosen.
+    const sense = (b: string) => esc(BINYANIM.find((x) => x.id === b)!.sense);
+    expect(html).toContain(sense('piel'));
+    expect(html).not.toContain(sense('hifil'));
+    expect(renderToString(<Menorah root={dvr} selected={null} />)).not.toContain(sense('piel'));
     expect(paalRow).not.toContain('<a');
     expect(html).toContain(`href="/r/${encodeURIComponent('דבר')}/piel/2-ledaber"`);
     expect(html).toMatch(/aria-current="true"[^>]*href="[^"]*\/piel\/2-ledaber"|href="[^"]*\/piel\/2-ledaber"[^>]*aria-current="true"/);

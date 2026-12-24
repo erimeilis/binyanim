@@ -6,6 +6,7 @@ import VerbMeaning from './VerbMeaning';
 import { useText } from '../lang';
 import BreakdownView from './BreakdownView';
 import FormText from './FormText';
+import HebrewInText from './HebrewInText';
 import { fitsView } from '../reveal';
 import { useMedia } from '../useMedia';
 import TenseTabs, { byNumber, PersonLabel, TENSES, tenseOf } from './TenseTabs';
@@ -138,6 +139,7 @@ export default function VerbForms({ verb, selected, onFormTap, onFormClose, note
         <a href={verb.sourceUrl} target="_blank" rel="noopener" className="text-link text-sm text-muted">
           {text.verb.source}
         </a>
+        {verb.comment && <p className="max-w-[68ch] basis-full text-muted"><HebrewInText text={verb.comment} /></p>}
       </header>
       {active && (
         <TenseTabs tenses={tenses.map((t) => t.id)} active={active.id} onChoose={choose}>

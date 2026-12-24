@@ -9,6 +9,7 @@ import { buildRows, type BuildResult, type PealimEntry } from './build-rows';
 import { PEALIM_CONFIG, wranglerExec, type D1Exec } from './d1-exec';
 import { buildWords, wordRootKey, type KnownWordPage, type WordEntry } from './build-words';
 import { emptyReport, meaningLines } from './meanings';
+import { sameMeaningLines } from './same-meaning';
 import { emitDataSql, emitPageCacheSql, emitSwapSql, emitWordPageCacheSql, emitWordPageMissingSql } from './emit-sql';
 import { parsePealimPage, withRadicals, type PealimPage } from './pealim-page';
 import { EMPTY_WORD_PAGE, parseWordPage, type WordPage } from './word-page';
@@ -254,6 +255,7 @@ export async function runSync(deps: SyncDeps, opts: SyncOptions): Promise<{ repo
   for (const slug of result.untranslated) lines.push(`no passive translation ${slug}: add it to content/passive-translations.ts`);
   lines.push(`passive verbs without a translation: ${result.untranslated.length}`);
   lines.push(...meaningLines('verb', result.meanings), ...meaningLines('word', wordMeanings));
+  lines.push(...sameMeaningLines(result.verbs));
   lines.push(`pages fetched ${verbFetch.fetched}, cached ${cached}`);
   lines.push(`words ${words.length} (${words.filter((w) => w.pos !== null).length} with a part of speech); word pages fetched ${wordFetch.fetched}, cached ${wordsCached}`);
 
