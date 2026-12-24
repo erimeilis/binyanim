@@ -175,3 +175,38 @@ describe('languages', () => {
     expect(startHref('/uk', '', 'en')).toBeNull();
   });
 });
+
+describe('the mishkalim pages', () => {
+  it('reads the wheel and a shape, under any language', () => {
+    expect(parseRoute('/mishkalim', '')).toEqual({ name: 'mishkalim' });
+    expect(parseRoute('/mishkalim/', '')).toEqual({ name: 'mishkalim' });
+    expect(parseRoute('/ro/mishkalim', '')).toEqual({ name: 'mishkalim' });
+    expect(parseRoute('/mishkalim/qittul', '')).toEqual({ name: 'mishkal', id: 'qittul' });
+    expect(parseRoute('/uk/mishkalim/qittul', '')).toEqual({ name: 'mishkal', id: 'qittul' });
+    expect(parseRoute('/mishkalim/qotel-s', '?x=1')).toEqual({ name: 'mishkal', id: 'qotel-s' });
+  });
+  it('knows no shape outside the wheel', () => {
+    for (const p of ['/mishkalim/nope', '/mishkalim/qittul/x', '/mishkalim/QITTUL', '/mishkalim/miqtalayim', '/mishkalim/constructor', '/mishkal/qittul', '/mishkalim/%E0%A4%A']) {
+      expect(parseRoute(p, ''), p).toEqual({ name: 'notFound' });
+    }
+  });
+  it('writes their addresses, which read back as the same pages', () => {
+    expect(hrefFor({ name: 'mishkalim' })).toBe('/mishkalim');
+    expect(hrefFor({ name: 'mishkal', id: 'qittul' })).toBe('/mishkalim/qittul');
+    expect(hrefFor({ name: 'mishkalim' }, 'ro')).toBe('/ro/mishkalim');
+    expect(hrefFor({ name: 'mishkal', id: 'qotel-s' }, 'ro')).toBe('/ro/mishkalim/qotel-s');
+    for (const lang of ['en', 'ro'] as const) {
+      for (const route of [{ name: 'mishkalim' }, { name: 'mishkal', id: 'qotel-s' }] as const) {
+        expect(parseRoute(hrefFor(route, lang), '')).toEqual(route);
+      }
+    }
+  });
+  it('keys each shape as a page of its own', () => {
+    expect(pageKey({ name: 'mishkal', id: 'qittul' })).toBe('/mishkalim/qittul');
+    expect(pageKey({ name: 'mishkalim' })).toBe('/mishkalim');
+  });
+  it('switches language in place', () => {
+    expect(switchPath('/uk/mishkalim/qittul', 'ro')).toBe('/ro/mishkalim/qittul');
+    expect(switchPath('/mishkalim', 'uk')).toBe('/uk/mishkalim');
+  });
+});

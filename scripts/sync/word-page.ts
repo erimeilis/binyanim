@@ -13,6 +13,8 @@ export interface WordPage {
   pattern: string | null;
   /** Pealim's key for the pattern (the `nm` of its link), e.g. "qtila"; null when the pattern is not linked. */
   patternKey: string | null;
+  /** A noun's absolute plural as the page's forms table shows it, pointed (the first when it shows two); null when it shows none. */
+  plural: string | null;
 }
 
 const BIDI = /[‎‏‪-‮⁦-⁩؜]/g;
@@ -28,7 +30,7 @@ const PARTS_OF_SPEECH = new Set([
 ]);
 
 /** A word page that tells nothing: no type line. */
-export const EMPTY_WORD_PAGE: WordPage = { pos: null, gender: null, pattern: null, patternKey: null };
+export const EMPTY_WORD_PAGE: WordPage = { pos: null, gender: null, pattern: null, patternKey: null, plural: null };
 
 export function parseWordPage(html: string): WordPage {
   const root = parse(html);
@@ -39,11 +41,15 @@ export function parseWordPage(html: string): WordPage {
     if (m && PARTS_OF_SPEECH.has(m[1].toLowerCase())) {
       const link = p.querySelector('a[href*="nm="]');
       const nm = link ? new URLSearchParams(link.getAttribute('href')!.split('?')[1] ?? '').get('nm') : null;
+      const pos = m[1].toLowerCase();
+      // The forms table marks the absolute plural with id "p" ("pc" is the construct, "p-P-…" the forms with pronoun endings).
+      const plural = pos === 'noun' ? clean(root.querySelector('[id="p"] .menukad')?.text ?? '').normalize('NFC') : '';
       return {
-        pos: m[1].toLowerCase(),
+        pos,
         gender: (m[3] as WordPage['gender']) ?? null,
         pattern: m[2] ? clean(m[2]) : null,
         patternKey: nm || null,
+        plural: plural || null,
       };
     }
   }

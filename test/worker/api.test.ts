@@ -2,13 +2,14 @@ import { readFileSync } from 'node:fs';
 import Database from 'better-sqlite3';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { SAME_MEANING } from '../../content/same-meaning';
+import { SHAPES } from '../../content/shapes';
 import { buildRows, type PealimEntry } from '../../scripts/sync/build-rows';
 import { emitDataSql, emitSwapSql } from '../../scripts/sync/emit-sql';
 import { parsePealimPage } from '../../scripts/sync/pealim-page';
 import type { Lang } from '../../src/shared/lang';
-import type { RootListItem, RootStats, RootView, SearchHit } from '../../src/shared/types';
+import type { RootListItem, RootStats, RootView, SearchHit, ShapeCounts, ShapeView } from '../../src/shared/types';
 import app from '../../src/worker/index';
-import { formSearchSql, getRoot, search as searchDb } from '../../src/worker/queries';
+import { formSearchSql, getRoot, getShape, search as searchDb, shapeCounts } from '../../src/worker/queries';
 import { d1 } from '../helpers/d1';
 import { fixtureWords } from '../helpers/fixtureWords';
 import { migrate } from '../helpers/migrate';
@@ -35,6 +36,13 @@ beforeAll(() => {
   for (let i = 0; i < 60; i++) {
     db.prepare("INSERT INTO verbs VALUES (1, ?, 'קקק', 'paal', 'active', ?, NULL, 'קקק', ?, 'cap', ' cap ', 'https://example.test', NULL, NULL, NULL, NULL)").run(9100 + i, `cap-${i}`, `קקק${i}`.replace(/\d/g, 'ק'));
   }
+  // Two nouns of the shape qitlon, outside the fixture's roots' own words: a masculine one with a plural in ־וֹת, and
+  // one of unknown gender with the same ending (never counted as masculine).
+  const addWord = db.prepare(
+    "INSERT INTO words (version, slug, root_key, lemma, translation, pos, gender, pattern, pattern_key, source_url, page_missing, plural) VALUES (1, ?, 'קקק', ?, ?, 'noun', ?, 'kitlon', 'qitlon', ?, ?, ?)",
+  );
+  addWord.run('w-window', nfc('חַלּוֹן'), 'window', 'masculine', 'https://www.pealim.com/dict/w-window/', 0, nfc('חַלּוֹנוֹת'));
+  addWord.run('w-unknown', nfc('אַלּוֹן'), 'oak', null, 'https://www.pealim.com/dict/w-unknown/', 1, nfc('אַלּוֹנוֹת'));
   env = { DB: d1(db), ASSETS: {} as any };
 });
 
@@ -219,12 +227,93 @@ describe('words with a root', () => {
       {
         slug: '6000-dibur', lemma: 'דִּיבּוּר'.normalize('NFC'), translation: 'speech, talk; speaking, talking',
         pos: 'noun', gender: 'masculine', pattern: 'kittul', patternKey: 'qittul', sourceUrl: 'https://www.pealim.com/dict/6000-dibur/',
+        plural: 'דִּבּוּרִים'.normalize('NFC'),
       },
     ]);
   });
   it('gives an empty list for a root without words', async () => {
     const root = (await get('/api/root/' + encodeURIComponent('כתב'))) as RootView;
     expect(root.words).toEqual([]);
+  });
+});
+
+describe('GET /api/mishkalim', () => {
+  it('counts the words of every shape, zeros included', async () => {
+    const res = await raw('/api/mishkalim');
+    expect(res.status).toBe(200);
+    const counts = (await res.json()) as ShapeCounts;
+    expect(Object.keys(counts).sort()).toEqual(SHAPES.map((s) => s.id).sort());
+    expect(counts.qittul.words).toBe(1);
+    expect(counts.mequla).toEqual({ words: 0, masculine: 0, masculineOt: 0 });
+  });
+  it('counts masculine nouns with a plural, and those of them in ־וֹת; a noun of unknown gender is in neither', async () => {
+    const counts = (await get('/api/mishkalim')) as ShapeCounts;
+    expect(counts.qitlon).toEqual({ words: 2, masculine: 1, masculineOt: 1 });
+    expect(counts.qittul).toEqual({ words: 1, masculine: 1, masculineOt: 0 });
+  });
+});
+
+describe('GET /api/mishkal/:id', () => {
+  it("returns a shape's words with their root and plural", async () => {
+    const shape = (await get('/api/mishkal/qittul')) as ShapeView;
+    expect(shape.id).toBe('qittul');
+    expect(shape.lang).toBeUndefined();
+    expect(shape.words).toEqual([
+      {
+        slug: '6000-dibur', lemma: 'דִּיבּוּר'.normalize('NFC'), translation: 'speech, talk; speaking, talking',
+        pos: 'noun', gender: 'masculine', pattern: 'kittul', patternKey: 'qittul', sourceUrl: 'https://www.pealim.com/dict/6000-dibur/',
+        plural: 'דִּבּוּרִים'.normalize('NFC'), rootKey: 'דבר', root: 'ד־ב־ר',
+      },
+    ]);
+  });
+  it('orders the words by root, then by word, and gives no link for a missing page', async () => {
+    const shape = (await get('/api/mishkal/qitlon')) as ShapeView;
+    expect(shape.words.map((w) => w.slug)).toEqual(['w-unknown', 'w-window']);
+    expect(shape.words.map((w) => w.sourceUrl)).toEqual([null, 'https://www.pealim.com/dict/w-window/']);
+    expect(shape.words[0].gender).toBeNull();
+  });
+  it('carries the language and marks a meaning still in English', async () => {
+    const shape = (await get('/api/mishkal/qitlon?lang=uk')) as ShapeView;
+    expect(shape.lang).toBe('uk');
+    expect(shape.words.map((w) => [w.translation, w.english])).toEqual([['oak', true], ['window', true]]);
+    expect(((await get('/api/mishkal/qitlon?lang=xx')) as ShapeView).lang).toBeUndefined();
+  });
+  it('returns a shape without words as an empty list', async () => {
+    const res = await raw('/api/mishkal/mequla');
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ id: 'mequla', words: [] });
+  });
+  it.each(['nope', 'QITTUL', 'constructor', encodeURIComponent("qittul' OR '1'='1")])('answers 404 for %s', async (id) => {
+    const res = await raw('/api/mishkal/' + id);
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: 'not found' });
+  });
+  it('finds an adjective by its pattern name and a noun by its key in one shape', async () => {
+    const db = new Database(':memory:');
+    migrate(db);
+    db.exec("INSERT INTO meta VALUES ('active_version', '1')");
+    db.prepare("INSERT INTO roots VALUES (1, 'כתב', 'כ־ת־ב', 'כתב', 'כ', '[]', '[]', 1)").run();
+    const add = db.prepare("INSERT INTO words (version, slug, root_key, lemma, translation, pos, gender, pattern, pattern_key, source_url) VALUES (1, ?, 'כתב', ?, 'x', ?, NULL, ?, ?, 'https://example.test')");
+    add.run('a', 'א', 'adjective', 'kotel', null);
+    add.run('b', 'ב', 'noun', 'kotel', 'qotel');
+    add.run('c', 'ג', 'noun', 'kotel', 'qotel-s'); // a segolate: another shape under the same name
+    add.run('d', 'ד', 'adverb', 'kotel', null);
+    add.run('e', 'ה', 'adjective', 'qotel', null); // a noun key is no adjective name
+    expect((await getShape(d1(db), 'qotel'))!.words.map((w) => w.slug)).toEqual(['a', 'b']);
+    expect((await getShape(d1(db), 'qotel-s'))!.words.map((w) => w.slug)).toEqual(['c']);
+    const counts = await shapeCounts(d1(db));
+    expect([counts.qotel.words, counts['qotel-s'].words]).toEqual([2, 1]);
+  });
+  it('reads only the active version', async () => {
+    const db = new Database(':memory:');
+    migrate(db);
+    db.exec("INSERT INTO meta VALUES ('active_version', '2')");
+    for (const v of [1, 2]) {
+      db.prepare("INSERT INTO roots VALUES (?, 'כתב', 'כ־ת־ב', 'כתב', 'כ', '[]', '[]', 1)").run(v);
+      db.prepare("INSERT INTO words (version, slug, root_key, lemma, pos, pattern, pattern_key, source_url) VALUES (?, ?, 'כתב', 'א', 'noun', 'kittul', 'qittul', 'https://example.test')").run(v, `v${v}`);
+    }
+    expect((await getShape(d1(db), 'qittul'))!.words.map((w) => w.slug)).toEqual(['v2']);
+    expect((await shapeCounts(d1(db))).qittul.words).toBe(1);
   });
 });
 

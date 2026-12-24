@@ -4,12 +4,15 @@ import Footer from './components/Footer';
 import LangSwitch from './components/LangSwitch';
 import Link from './components/Link';
 import Logo from './components/Logo';
+import NotFound from './components/NotFound';
 import SearchBox from './components/SearchBox';
 import ThemeSwitch from './components/ThemeSwitch';
 import Home from './pages/Home';
+import MishkalimPage from './pages/MishkalimPage';
 import RootPage from './pages/RootPage';
 import RootsBrowser from './pages/RootsBrowser';
 import SearchResults from './pages/SearchResults';
+import ShapePage from './pages/ShapePage';
 import type { Lang } from '../shared/lang';
 import { LangProvider, useText } from './lang';
 import { pageKey, useRoute, type Routing } from './router';
@@ -139,7 +142,7 @@ function Site({ route, lang, navigate, switchLang }: Routing) {
   return (
     <div className="flex min-h-screen flex-col">
       {/* One row at every width, so its height is fixed (the scroll offset in styles.css matches it) and the
-          DOM order — logo, Browse roots, search, language, theme — is also the visual order for keyboard focus. */}
+          DOM order — logo, Browse roots, Mishkalim, search, language, theme — is also the visual order for keyboard focus. */}
       <header className="site-header sticky top-0 z-20 border-b border-rule bg-page">
         <div className="frame relative flex h-13 items-center gap-[min(1rem,3vw)] sm:gap-8">
           <div inert={searchOpen} className="shrink-0">
@@ -147,14 +150,17 @@ function Site({ route, lang, navigate, switchLang }: Routing) {
               <Logo />
             </Link>
           </div>
-          <nav inert={searchOpen} aria-label={text.nav.primary} className="mr-auto min-w-0 md:shrink-0">
-            <Link to={{ name: 'roots', letter: null }} navigate={navigate} current={route.name === 'roots'} className="control max-w-full">
+          <nav inert={searchOpen} aria-label={text.nav.primary} className="mr-auto flex min-w-0 gap-[min(1rem,3vw)] sm:gap-8 md:shrink-0">
+            <Link to={{ name: 'roots', letter: null }} navigate={navigate} current={route.name === 'roots'} className="control min-w-0 shrink">
               {/* One inline run, so the space after "Browse" stays; under 35rem it reads "Roots". With enlarged text on a
-                  small phone it is cut short, so the controls after it stay on screen. */}
+                  small phone both links shrink and are cut short, so the controls after them stay on screen. */}
               <span className="truncate">
                 <span className="hidden min-[35rem]:inline">{`${text.nav.browse} `}</span>
                 <span className="capitalize min-[35rem]:normal-case">{text.nav.browseNoun}</span>
               </span>
+            </Link>
+            <Link to={{ name: 'mishkalim' }} navigate={navigate} current={route.name === 'mishkalim' || route.name === 'mishkal'} className="control min-w-0 shrink">
+              <span className="truncate">{text.nav.mishkalim}</span>
             </Link>
           </nav>
           {overlay && (
@@ -225,14 +231,9 @@ function Site({ route, lang, navigate, switchLang }: Routing) {
               navigate={navigate}
             />
           )}
-          {route.name === 'notFound' && (
-            <div className="space-y-2">
-              <h1 className="page-title">{text.notFound.heading}</h1>
-              <Link to={{ name: 'home' }} navigate={navigate} className="text-link">
-                {text.notFound.back}
-              </Link>
-            </div>
-          )}
+          {route.name === 'mishkalim' && <MishkalimPage navigate={navigate} />}
+          {route.name === 'mishkal' && <ShapePage id={route.id} navigate={navigate} />}
+          {route.name === 'notFound' && <NotFound navigate={navigate} />}
         </main>
         <Footer />
       </div>

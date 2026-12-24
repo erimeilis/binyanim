@@ -1,4 +1,5 @@
 import { SLOTS } from '../../content/endings';
+import { shapeById } from '../../content/shapes';
 import { LETTERS, parseRootKey } from './hebrew';
 import { splitLang } from './lang';
 import type { Binyan, FormSlot } from './types';
@@ -7,6 +8,8 @@ export type Route =
   | { name: 'home' }
   | { name: 'roots'; letter: string | null }
   | { name: 'search'; q: string }
+  | { name: 'mishkalim' }
+  | { name: 'mishkal'; id: string }
   | { name: 'root'; key: string; binyan: Binyan | null; slug: string | null; form: FormSlot | null }
   | { name: 'notFound' };
 
@@ -37,6 +40,9 @@ export function parseRoute(pathname: string, search: string): Route {
   if (seg[0] === 'search' && seg.length === 1) {
     return { name: 'search', q: new URLSearchParams(search).get('q') ?? '' };
   }
+  if (seg[0] === 'mishkalim' && seg.length === 1) return { name: 'mishkalim' };
+  // A shape's address is its id as written, so one shape has one address.
+  if (seg[0] === 'mishkalim' && seg.length === 2 && shapeById(seg[1])) return { name: 'mishkal', id: seg[1] };
   if (seg[0] === 'r' && (seg.length === 2 || seg.length === 4)) {
     // `ד־ב־ר`, pointed and non-NFC spellings give `דבר`; any other character is not a root.
     const key = parseRootKey(seg[1]);

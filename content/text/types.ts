@@ -1,4 +1,5 @@
 import type { Binyan, BreakdownPart, ChangeKind, Tense } from '../../src/shared/types';
+import type { Family } from '../shapes';
 
 /** A person slot's key: the part of a FormSlot after the dot. */
 export type PersonKey =
@@ -15,13 +16,14 @@ export interface Text {
   title: {
     home: string; roots: string; rootsLetter: (letter: string) => string; search: (q: string) => string;
     root: (root: string) => string; rootNotFound: string; notFound: string;
+    mishkalim: string; mishkal: (template: string) => string;
     /** The title a root's page is shared and indexed under. */
     sharedRoot: (root: string) => string;
   };
   /** The description of every page but a root's, for search engines and link previews. */
   description: string;
   /** The roots link reads `browse` + `browseNoun`; under 35rem only the noun, capitalized. */
-  nav: { primary: string; browse: string; browseNoun: string; language: string };
+  nav: { primary: string; browse: string; browseNoun: string; language: string; mishkalim: string };
   theme: { light: string; dark: string; label: (now: string, next: string) => string };
   search: {
     label: string; site: string; close: string; clear: string; placeholder: string; searching: string; failed: string;
@@ -59,6 +61,23 @@ export interface Text {
     heading: string; other: string; pos: Record<Pos, string>;
     genderShort: { masculine: string; feminine: string }; gender: { masculine: string; feminine: string };
     pattern: (pattern: string) => string; actionNouns: (binyan: string) => string;
+    /** Before a noun's plural: "pl." */
+    pluralShort: string;
+    /** On a noun of this gender whose plural takes the other gender's usual ending. */
+    otherEnding: Record<'masculine' | 'feminine', string>;
+  };
+  /** The wheel of noun patterns and a pattern's page. */
+  mishkalim: {
+    heading: string; intro: string; wheel: string; tendency: string; size: string; outer: string; other: string;
+    failed: string; shapeFailed: string; back: string;
+    familyLabel: string; family: Record<Family, string>; noFamily: string; empty: string;
+    /** "1,234 words". */
+    words: (n: number) => string;
+    /** `n` of a pattern's `m` masculine nouns with a plural take ־וֹת. */
+    masculineOt: (n: number, m: number) => string;
+    pluralsHeading: string; plurals: string; pluralsSource: string;
+    /** What a pattern's words tend to mean, by shape id; the same ids in every language. */
+    meaning: Record<string, string>;
   };
   endings: { heading: string; person: string; prefix: string; suffix: string };
   tenses: string;

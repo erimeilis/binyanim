@@ -1,6 +1,6 @@
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { noteLicence, noteModels } from '../../src/breakdown/breakdown';
 import { rootRadicals } from '../../src/shared/hebrew';
@@ -76,20 +76,23 @@ const readWordEntries = (pealim: D1Exec): Promise<WordEntry[]> =>
 /** How long a cached 404 word page counts before a sync asks for it again; a 410 counts for good. */
 const MISSING_PAGE_RECHECK_MS = 30 * 24 * 60 * 60 * 1000;
 
-async function readCachedWordPages(binyanim: D1Exec, nowMs: number): Promise<Map<string, KnownWordPage>> {
-  const rows = await binyanim.query<{ slug: string; pos: string | null; gender: WordPage['gender']; pattern: string | null; pattern_key: string | null; missing_status: 404 | 410 | null }>(
+async function readCachedWordPages(binyanim: D1Exec, nowMs: number): Promise<{ pages: Map<string, KnownWordPage>; unrefreshed: Map<string, KnownWordPage> }> {
+  const rows = await binyanim.query<{ slug: string; pos: string | null; gender: WordPage['gender']; pattern: string | null; pattern_key: string | null; plural: string | null; missing_status: 404 | 410 | null; hit: number }>(
     'binyanim',
-    // A page read as nothing (no part of speech) is not a cache hit: the next run fetches it again. A missing one is,
-    // a 410 for good and a 404 for MISSING_PAGE_RECHECK_MS.
-    `SELECT slug, pos, gender, pattern, pattern_key, missing_status FROM pealim_word_pages
+    // A page read as nothing (no part of speech) is not a cache hit: the next run fetches it again. Nor is a noun page
+    // cached before plurals were read (plural_read 0): it is fetched once more. A missing one is a hit, a 410 for good
+    // and a 404 for MISSING_PAGE_RECHECK_MS.
+    // A noun page still to be fetched for its plural (hit 0) is read too: what it said stands if the new page cannot be read.
+    `SELECT slug, pos, gender, pattern, pattern_key, plural, missing_status,
+            ((pos IS NOT NULL AND (pos <> 'noun' OR plural_read = 1)) OR missing_status = 410 OR (missing_status = 404 AND fetched_at > ${nowMs - MISSING_PAGE_RECHECK_MS})) AS hit
+     FROM pealim_word_pages
      WHERE pos IS NOT NULL OR missing_status = 410 OR (missing_status = 404 AND fetched_at > ${nowMs - MISSING_PAGE_RECHECK_MS})`,
   );
-  return new Map(
-    rows.map((r) => [
-      r.slug,
-      { pos: r.pos, gender: r.gender, pattern: r.pattern, patternKey: r.pattern_key, ...(r.missing_status === null ? {} : { missing: r.missing_status }) },
-    ]),
-  );
+  const page = (r: (typeof rows)[number]): [string, KnownWordPage] => [
+    r.slug,
+    { pos: r.pos, gender: r.gender, pattern: r.pattern, patternKey: r.pattern_key, plural: r.plural, ...(r.missing_status === null ? {} : { missing: r.missing_status }) },
+  ];
+  return { pages: new Map(rows.filter((r) => r.hit).map(page)), unrefreshed: new Map(rows.filter((r) => !r.hit).map(page)) };
 }
 
 async function readCachedPages(binyanim: D1Exec): Promise<Map<string, PealimPage>> {
@@ -100,6 +103,23 @@ async function readCachedPages(binyanim: D1Exec): Promise<Map<string, PealimPage
 async function activeVersion(binyanim: D1Exec): Promise<number> {
   const rows = await binyanim.query<{ value: string }>('binyanim', "SELECT value FROM meta WHERE key = 'active_version'");
   return rows.length === 0 ? 0 : Number(rows[0].value);
+}
+
+/**
+ * A data version no other run has or will get: one statement raises the `staging_version` counter of `meta` past the
+ * active version and its own last value, and returns it. Two syncs at once therefore load different versions, and a
+ * data file run again can never write into a version that is live or that another run is loading. A number taken by
+ * a run that failed stays unused; its rows go with the next swap.
+ */
+async function reserveVersion(binyanim: D1Exec): Promise<number> {
+  const live = "CAST(COALESCE((SELECT value FROM meta WHERE key = 'active_version'), '0') AS INTEGER)";
+  const rows = await binyanim.query<{ value: string }>(
+    'binyanim',
+    `INSERT INTO meta (key, value) VALUES ('staging_version', CAST(${live} + 1 AS TEXT)) ON CONFLICT(key) DO UPDATE SET value = CAST(MAX(CAST(value AS INTEGER), ${live}) + 1 AS TEXT) RETURNING value`,
+  );
+  const version = Number(rows[0]?.value);
+  if (!Number.isInteger(version) || version < 1) throw new Error(`could not reserve a data version: got ${JSON.stringify(rows)}`);
+  return version;
 }
 
 const statusOf = (err: unknown): number | null => (err as { status?: number }).status ?? null;
@@ -131,6 +151,25 @@ async function writeWithRetry(deps: SyncDeps, sql: string): Promise<void> {
     await deps.sleep(backoffMs(attempt, BACKOFF_BASE_MS));
   }
 }
+
+/**
+ * Run one data file, again after any failure, with the fetch backoff: every file of emitDataSql and emitSwapSql ends
+ * in the same state however often it runs, so a passing network error costs one file, not the whole upload.
+ */
+async function execFileWithRetry(deps: SyncDeps, file: string): Promise<void> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await deps.binyanim.execFile('binyanim', file);
+      return;
+    } catch (err) {
+      if (attempt + 1 >= MAX_ATTEMPTS) throw err;
+      deps.log(`data file ${basename(file)} failed (attempt ${attempt + 1} of ${MAX_ATTEMPTS}), running it again: ${firstLine(err)}`);
+    }
+    await deps.sleep(backoffMs(attempt, BACKOFF_BASE_MS));
+  }
+}
+
+const firstLine = (err: unknown): string => (err instanceof Error ? err.message : String(err)).split('\n')[0];
 
 /** The real fetchPage: GET with the project User-Agent; a failing status throws an error carrying `status`. */
 export async function httpFetchPage(url: string): Promise<string> {
@@ -177,6 +216,11 @@ async function fetchMissingPages<T extends { slug: string; sourceUrl: string }, 
   alreadyFetched = 0,
   /** When given, a 404/410 page is cached with its status (`sql`) and its item kept with `page`; otherwise it is skipped. */
   missing?: { page: (status: 404 | 410) => P; sql: (slug: string, status: 404 | 410, nowMs: number) => string },
+  /**
+   * When it gives a page for what was just parsed (null: the page answered 404), that page stands and the cache is
+   * left as it was, so a later run fetches again.
+   */
+  instead?: (slug: string, parsed: P | null) => P | undefined,
 ) {
   let fetched = 0;
   const usable: T[] = [];
@@ -188,6 +232,13 @@ async function fetchMissingPages<T extends { slug: string; sourceUrl: string }, 
         html = await fetchWithRetry(deps, item.sourceUrl);
       } catch (err) {
         const status = statusOf(err);
+        const kept = status === 404 ? instead?.(item.slug, null) : undefined;
+        if (kept !== undefined) {
+          pages.set(item.slug, kept);
+          fetched++;
+          usable.push(item);
+          continue;
+        }
         if ((status === 404 || status === 410) && missing) {
           if (!opts.dryRun) await writeWithRetry(deps, missing.sql(item.slug, status, deps.now()).trim());
           pages.set(item.slug, missing.page(status));
@@ -202,9 +253,11 @@ async function fetchMissingPages<T extends { slug: string; sourceUrl: string }, 
         }
         throw err;
       }
-      const page = parsePage(html);
+      const parsed = parsePage(html);
+      const kept = instead?.(item.slug, parsed);
+      const page = kept ?? parsed;
       // A dry run writes nothing, the page cache included.
-      if (!opts.dryRun) await writeWithRetry(deps, cacheSql(item.slug, page, deps.now()).trim());
+      if (!opts.dryRun && kept === undefined) await writeWithRetry(deps, cacheSql(item.slug, page, deps.now()).trim());
       pages.set(item.slug, page);
       fetched++;
       deps.log(`fetched ${item.slug} (${fetched + alreadyFetched})`);
@@ -235,12 +288,16 @@ export async function runSync(deps: SyncDeps, opts: SyncOptions): Promise<{ repo
   const wordEntries = (await readWordEntries(deps.pealim)).filter(
     (w) => w.sourceUrl.startsWith(PEALIM_URL_PREFIX) && rootKeys.has(wordRootKey(w)),
   );
-  const wordPages = await readCachedWordPages(deps.binyanim, deps.now());
+  const { pages: wordPages, unrefreshed } = await readCachedWordPages(deps.binyanim, deps.now());
   const wordsCached = wordEntries.filter((w) => wordPages.has(w.slug)).length;
   const wordFetch = await fetchMissingPages(deps, opts, wordEntries, wordPages, parseWordPage, emitWordPageCacheSql, skipped, verbFetch.fetched, {
     page: (status) => ({ ...EMPTY_WORD_PAGE, missing: status }),
     sql: emitWordPageMissingSql,
-  });
+  },
+  // A noun fetched again only for its plural, whose page now reads as nothing (an error page served as 200) or answers
+  // 404 (which can pass): what the cache said of it stands, without a plural, and the next run asks again. A 410 is
+  // gone for good and is cached as missing, like any other.
+  (slug, parsed) => (parsed === null || parsed.pos === null ? unrefreshed.get(slug) : undefined));
   // A word whose page is missing (404/410) still has its lemma, meaning and root: it is kept, without page details.
   const wordMeanings = emptyReport();
   const words = buildWords(wordEntries, wordPages, rootKeys, wordMeanings);
@@ -265,14 +322,18 @@ export async function runSync(deps: SyncDeps, opts: SyncOptions): Promise<{ repo
   }
   if (result.verbs.length === 0) throw new Error('refusing to publish an empty dataset');
 
-  const version = (await activeVersion(deps.binyanim)) + 1;
+  const version = await reserveVersion(deps.binyanim);
   const dir = await mkdtemp(join(tmpdir(), 'binyanim-sync-'));
   const files = [...emitDataSql(result, version, opts.maxStatementsPerFile ?? MAX_STATEMENTS_PER_FILE, words), emitSwapSql(version)];
   for (const [i, sql] of files.entries()) {
     const file = join(dir, `${String(i).padStart(4, '0')}.sql`);
     await writeFile(file, sql);
-    await deps.binyanim.execFile('binyanim', file);
+    await execFileWithRetry(deps, file);
   }
+  const live = await activeVersion(deps.binyanim);
+  // Either the swap found a newer version live and stepped aside, or a newer one went live right after it: the two look
+  // the same from here, and in both this run's data is not what the site serves.
+  if (live !== version) throw new Error(`version ${version} is not the active one: version ${live} is (another sync published it)`);
   lines.push(`version ${version} active`);
   return { report: lines.join('\n'), version };
 }

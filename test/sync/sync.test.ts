@@ -20,7 +20,12 @@ const pageOf = (url: string): string => {
 };
 const httpError = (status: number) => Object.assign(new Error(`status ${status}`), { status });
 
-interface Setup { db: Database.Database; deps: SyncDeps; fetched: string[]; pealimSql: string[]; sleeps: number[]; files: string[]; failFile: { at: number | null } }
+/**
+ * Which data-file runs fail, counted over every run of the setup: `at` fails that one run, `from` that run and every
+ * later one; with `applied` the file is written first and only its answer is lost.
+ */
+interface FailFile { at: number | null; from?: number; applied?: boolean }
+interface Setup { db: Database.Database; deps: SyncDeps; fetched: string[]; pealimSql: string[]; sleeps: number[]; files: string[]; failFile: FailFile }
 
 function setup(opts: { fetchPage?: (url: string, n: number) => Promise<string>; entries?: any[]; words?: any[] } = {}): Setup {
   const rows = opts.entries ?? entries;
@@ -45,7 +50,7 @@ function setup(opts: { fetchPage?: (url: string, n: number) => Promise<string>; 
     async execFile() { throw new Error('pealim must never be written'); },
   };
   const files: string[] = [];
-  const failFile: { at: number | null } = { at: null };
+  const failFile: FailFile = { at: null };
   const binyanim: D1Exec = {
     async query<T>(_db: string, sql: string) {
       const stmt = db.prepare(sql);
@@ -53,8 +58,10 @@ function setup(opts: { fetchPage?: (url: string, n: number) => Promise<string>; 
     },
     async execFile(_db: string, file: string) {
       files.push(file);
-      if (failFile.at !== null && files.length === failFile.at) throw new Error('wrangler failed');
+      const fails = (failFile.at !== null && files.length === failFile.at) || (failFile.from !== undefined && files.length >= failFile.from);
+      if (fails && !failFile.applied) throw new Error('wrangler failed');
       db.exec(readFileSync(file, 'utf8'));
+      if (fails) throw new Error('wrangler failed');
     },
   };
   const fetched: string[] = [];
@@ -145,20 +152,104 @@ describe('runSync', () => {
     expect(count(db, 'SELECT COUNT(*) c FROM pealim_pages')).toBe(4);
   });
 
-  it('a write failure in run 2 leaves version 1 active and intact, and never runs the swap', async () => {
+  it('a data file that keeps failing in run 2 leaves version 1 active and intact, and never runs the swap', async () => {
     const s = setup();
     await runSync(s.deps, { ...opts, maxStatementsPerFile: 100 });
     const v1Forms = count(s.db, 'SELECT COUNT(*) c FROM forms WHERE version = 1');
     const v1Verbs = count(s.db, 'SELECT COUNT(*) c FROM verbs WHERE version = 1');
     const before = s.files.length;
     expect(before).toBeGreaterThan(2);
-    s.failFile.at = before + 2;
+    s.failFile.from = before + 2;
     await expect(runSync(s.deps, { ...opts, maxStatementsPerFile: 100 })).rejects.toThrow('wrangler failed');
     expect(active(s.db)).toBe('1');
     expect(count(s.db, 'SELECT COUNT(*) c FROM forms WHERE version = 1')).toBe(v1Forms);
     expect(count(s.db, 'SELECT COUNT(*) c FROM verbs WHERE version = 1')).toBe(v1Verbs);
-    expect(s.files.length).toBe(before + 2);
+    // The first file once, then the second one six times: the same file every time, never a later one.
+    expect(s.files.length).toBe(before + 7);
+    expect(new Set(s.files.slice(before + 1)).size).toBe(1);
     expect(readFileSync(s.files[before + 1], 'utf8')).not.toContain('active_version');
+    expect(s.sleeps.filter((ms) => ms > 0)).toEqual([5000, 10000, 20000, 40000, 80000]);
+  });
+
+  it('a data file that fails once is run again, and the sync goes on from it', async () => {
+    const s = setup();
+    const log: string[] = [];
+    s.deps.log = (line) => { log.push(line); };
+    s.failFile.at = 2;
+    const { version } = await runSync(s.deps, { ...opts, maxStatementsPerFile: 100 });
+    expect(version).toBe(1);
+    expect(active(s.db)).toBe('1');
+    // Every file once, the second one twice.
+    expect(s.files.length).toBe(new Set(s.files).size + 1);
+    expect(s.files[2]).toBe(s.files[1]);
+    // The pauses between page fetches are 0 here; what is left is the wait before the second run of the file.
+    expect(s.sleeps.filter((ms) => ms > 0)).toEqual([5000]);
+    expect(log.some((l) => /0001\.sql.*attempt 1.*wrangler failed/.test(l))).toBe(true);
+
+    const whole = setup();
+    await runSync(whole.deps, { ...opts, maxStatementsPerFile: 100 });
+    for (const table of ['roots', 'verbs', 'forms', 'words']) {
+      expect(count(s.db, `SELECT COUNT(*) c FROM ${table}`)).toBe(count(whole.db, `SELECT COUNT(*) c FROM ${table}`));
+    }
+  });
+
+  it('a data file that was written while its answer was lost is run again without harm', async () => {
+    for (const at of [1, 3]) {
+      const s = setup();
+      s.failFile.at = at;
+      s.failFile.applied = true;
+      const { version } = await runSync(s.deps, { ...opts, maxStatementsPerFile: 100 });
+      expect(version).toBe(1);
+      expect(active(s.db)).toBe('1');
+      const whole = setup();
+      await runSync(whole.deps, { ...opts, maxStatementsPerFile: 100 });
+      for (const table of ['roots', 'verbs', 'forms', 'words']) {
+        expect(count(s.db, `SELECT COUNT(*) c FROM ${table}`)).toBe(count(whole.db, `SELECT COUNT(*) c FROM ${table}`));
+      }
+    }
+  });
+
+  it('every run takes a version of its own, also after a run that never published', async () => {
+    const s = setup();
+    s.failFile.from = 2;
+    await expect(runSync(s.deps, { ...opts, maxStatementsPerFile: 100 })).rejects.toThrow('wrangler failed');
+    expect(active(s.db)).toBeUndefined();
+    expect(count(s.db, 'SELECT COUNT(*) c FROM roots WHERE version = 1')).toBeGreaterThan(0);
+    s.failFile.from = undefined;
+    // The failed run's rows of version 1 are never written again: the next run loads version 2 and clears them.
+    const { version } = await runSync(s.deps, { ...opts, maxStatementsPerFile: 100 });
+    expect(version).toBe(2);
+    expect(active(s.db)).toBe('2');
+    expect(count(s.db, 'SELECT COUNT(*) c FROM roots WHERE version = 1')).toBe(0);
+    expect((await runSync(s.deps, opts)).version).toBe(3);
+  });
+
+  it('fails when another sync published a newer version before its swap, and leaves that version as it is', async () => {
+    const s = setup();
+    await runSync(s.deps, opts);
+    const run = s.deps.binyanim.execFile.bind(s.deps.binyanim);
+    s.deps.binyanim.execFile = async (dbName, file) => {
+      if (readFileSync(file, 'utf8').includes('active_version')) {
+        s.db.exec("UPDATE roots SET version = 9 WHERE version = 1; UPDATE verbs SET version = 9 WHERE version = 1; UPDATE meta SET value = '9' WHERE key = 'active_version'");
+      }
+      await run(dbName, file);
+    };
+    const verbs = count(s.db, 'SELECT COUNT(*) c FROM verbs WHERE version = 1');
+    await expect(runSync(s.deps, opts)).rejects.toThrow('version 2 is not the active one: version 9 is');
+    expect(active(s.db)).toBe('9');
+    expect(count(s.db, 'SELECT COUNT(*) c FROM verbs WHERE version = 9')).toBe(verbs);
+    for (const table of ['roots', 'verbs', 'forms', 'words']) expect(count(s.db, `SELECT COUNT(*) c FROM ${table} WHERE version = 2`)).toBe(0);
+  });
+
+  it('the swap file is run again too when it fails once', async () => {
+    const s = setup();
+    await runSync(s.deps, opts);
+    const perRun = s.files.length;
+    s.failFile.at = perRun * 2;
+    const { version } = await runSync(s.deps, opts);
+    expect(version).toBe(2);
+    expect(active(s.db)).toBe('2');
+    expect(count(s.db, 'SELECT COUNT(*) c FROM verbs WHERE version = 1')).toBe(0);
   });
 
   it('fetches the word pages of the site\'s roots once, stores the words and caches the pages', async () => {
@@ -208,6 +299,68 @@ describe('runSync', () => {
     await runSync(deps, opts);
     expect(fetched).toContain('https://www.pealim.com/dict/6000-dibur/');
     expect(db.prepare("SELECT pos FROM pealim_word_pages WHERE slug = '6000-dibur'").get()).toEqual({ pos: 'noun' });
+  });
+
+  it('fetches once more a noun page cached before plurals were read, and stores the plural', async () => {
+    const { db, deps, fetched } = setup();
+    db.prepare("INSERT INTO pealim_word_pages (slug, pos, gender, pattern, pattern_key, fetched_at) VALUES ('6000-dibur', 'noun', 'masculine', 'kittul', 'qittul', 1)").run();
+    await runSync(deps, opts);
+    expect(fetched).toContain('https://www.pealim.com/dict/6000-dibur/');
+    expect(db.prepare("SELECT plural, plural_read FROM pealim_word_pages WHERE slug = '6000-dibur'").get()).toEqual({ plural: 'דִּבּוּרִים', plural_read: 1 });
+    expect(db.prepare("SELECT plural FROM words WHERE slug = '6000-dibur' AND version = 1").get()).toEqual({ plural: 'דִּבּוּרִים' });
+    const before = fetched.length;
+    await runSync(deps, opts);
+    expect(fetched.slice(before)).toEqual([]);
+    expect(db.prepare("SELECT plural FROM words WHERE slug = '6000-dibur' AND version = 2").get()).toEqual({ plural: 'דִּבּוּרִים' });
+  });
+
+  it('keeps what it knew of a noun whose page cannot be read at the plural refresh, and asks again next time', async () => {
+    const { db, deps, fetched } = setup({ fetchPage: async (url) => (url.includes('6000-dibur') ? '<html><body>maintenance</body></html>' : pageOf(url)) });
+    db.prepare("INSERT INTO pealim_word_pages (slug, pos, gender, pattern, pattern_key, fetched_at) VALUES ('6000-dibur', 'noun', 'masculine', 'kittul', 'qittul', 1)").run();
+    await runSync(deps, opts);
+    expect(db.prepare("SELECT pos, gender, pattern, pattern_key, plural FROM words WHERE slug = '6000-dibur' AND version = 1").get())
+      .toEqual({ pos: 'noun', gender: 'masculine', pattern: 'kittul', pattern_key: 'qittul', plural: null });
+    expect(db.prepare("SELECT pos, pattern_key, plural_read, fetched_at FROM pealim_word_pages WHERE slug = '6000-dibur'").get())
+      .toEqual({ pos: 'noun', pattern_key: 'qittul', plural_read: 0, fetched_at: 1 });
+    const before = fetched.length;
+    await runSync({ ...deps, fetchPage: async (url) => { fetched.push(url); return pageOf(url); } }, opts);
+    expect(fetched.slice(before)).toEqual(['https://www.pealim.com/dict/6000-dibur/']);
+    expect(db.prepare("SELECT plural FROM words WHERE slug = '6000-dibur' AND version = 2").get()).toEqual({ plural: 'דִּבּוּרִים' });
+  });
+
+  it('keeps what it knew of a noun whose page answers 404 at the plural refresh, with its link, and asks again next time', async () => {
+    const { db, deps, fetched } = setup({ fetchPage: async (url) => { if (url.includes('6000-dibur')) throw httpError(404); return pageOf(url); } });
+    db.prepare("INSERT INTO pealim_word_pages (slug, pos, gender, pattern, pattern_key, fetched_at) VALUES ('6000-dibur', 'noun', 'masculine', 'kittul', 'qittul', 1)").run();
+    await runSync(deps, opts);
+    expect(db.prepare("SELECT pos, gender, pattern_key, plural, page_missing FROM words WHERE slug = '6000-dibur' AND version = 1").get())
+      .toEqual({ pos: 'noun', gender: 'masculine', pattern_key: 'qittul', plural: null, page_missing: 0 });
+    expect(db.prepare("SELECT pos, plural_read, missing_status, fetched_at FROM pealim_word_pages WHERE slug = '6000-dibur'").get())
+      .toEqual({ pos: 'noun', plural_read: 0, missing_status: null, fetched_at: 1 });
+    const before = fetched.length;
+    await runSync({ ...deps, fetchPage: async (url) => { fetched.push(url); return pageOf(url); } }, opts);
+    expect(fetched.slice(before)).toEqual(['https://www.pealim.com/dict/6000-dibur/']);
+    expect(db.prepare("SELECT plural FROM words WHERE slug = '6000-dibur' AND version = 2").get()).toEqual({ plural: 'דִּבּוּרִים' });
+  });
+
+  it('drops the page details of a noun whose page is gone for good (410) at the plural refresh', async () => {
+    const { db, deps } = setup({ fetchPage: async (url) => { if (url.includes('6000-dibur')) throw httpError(410); return pageOf(url); } });
+    db.prepare("INSERT INTO pealim_word_pages (slug, pos, gender, pattern, pattern_key, fetched_at) VALUES ('6000-dibur', 'noun', 'masculine', 'kittul', 'qittul', 1)").run();
+    await runSync(deps, opts);
+    expect(db.prepare("SELECT pos, page_missing FROM words WHERE slug = '6000-dibur' AND version = 1").get()).toEqual({ pos: null, page_missing: 1 });
+    expect(db.prepare("SELECT missing_status FROM pealim_word_pages WHERE slug = '6000-dibur'").get()).toEqual({ missing_status: 410 });
+  });
+
+  it('does not fetch again a noun page read with no plural, nor a page of another part of speech', async () => {
+    const { db, deps, fetched } = setup();
+    db.prepare("INSERT INTO pealim_word_pages (slug, pos, gender, pattern, pattern_key, fetched_at, plural, plural_read) VALUES ('6000-dibur', 'noun', 'masculine', 'kittul', 'qittul', 1, NULL, 1)").run();
+    await runSync(deps, opts);
+    expect(fetched.filter((u) => u.includes('6000-dibur'))).toEqual([]);
+    expect(db.prepare("SELECT plural FROM words WHERE slug = '6000-dibur'").get()).toEqual({ plural: null });
+
+    const other = setup();
+    other.db.prepare("INSERT INTO pealim_word_pages (slug, pos, gender, pattern, pattern_key, fetched_at) VALUES ('6000-dibur', 'adjective', NULL, NULL, NULL, 1)").run();
+    await runSync(other.deps, opts);
+    expect(other.fetched.filter((u) => u.includes('6000-dibur'))).toEqual([]);
   });
 
   it('retries a page cache write that fails once, and keeps going', async () => {

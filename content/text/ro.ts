@@ -7,6 +7,11 @@ const rootsWord = (n: number): string => {
   const form = rules.select(n);
   return form === 'one' ? 'rădăcină' : form === 'few' ? 'rădăcini' : 'de rădăcini';
 };
+/** 1 cuvânt, 2 cuvinte, 20 de cuvinte. */
+const wordsWord = (n: number): string => {
+  const form = rules.select(n);
+  return form === 'one' ? 'cuvânt' : form === 'few' ? 'cuvinte' : 'de cuvinte';
+};
 
 export const ro: Text = {
   title: {
@@ -15,12 +20,14 @@ export const ro: Text = {
     rootsLetter: (letter) => `Binyanimator — rădăcini cu ${letter}`,
     search: (q) => `Binyanimator — căutare ${q}`,
     root: (root) => `Binyanimator — ${root}`,
+    mishkalim: 'Binyanimator — mishkalim: roata tiparelor nominale',
+    mishkal: (template) => `Binyanimator — mishkal ${template}`,
     rootNotFound: 'Binyanimator — rădăcina nu a fost găsită',
     notFound: 'Binyanimator — pagina nu a fost găsită',
     sharedRoot: (root) => `${root} — o rădăcină, șapte binyanim · Binyanimator`,
   },
   description: 'Cum se construiesc formele verbelor ebraice: rădăcina, tiparul binyanului și terminația de timp și persoană.',
-  nav: { primary: 'Meniu principal', browse: 'Toate', browseNoun: 'rădăcinile', language: 'Limba' },
+  nav: { primary: 'Meniu principal', browse: 'Toate', browseNoun: 'rădăcinile', language: 'Limba', mishkalim: 'Mishkalim' },
   theme: { light: 'luminoasă', dark: 'întunecată', label: (now, next) => `Tema: ${now}. Schimbați în: ${next}` },
   search: {
     label: 'Căutare',
@@ -96,6 +103,59 @@ export const ro: Text = {
     gender: { masculine: 'masculin', feminine: 'feminin' },
     pattern: (pattern) => `tiparul ${pattern}`,
     actionNouns: (binyan) => `substantive de acțiune din ${binyan}`,
+    pluralShort: 'pl.',
+    otherEnding: { masculine: 'masculin, cu terminația ־וֹת, obișnuită la feminin', feminine: 'feminin, cu terminația ־ִים, obișnuită la masculin' },
+  },
+  mishkalim: {
+    heading: 'Mishkalim: roata tiparelor nominale',
+    intro: 'Un mishkal este un tipar care face dintr-o rădăcină un substantiv sau un adjectiv, așa cum un binyan face din ea un verb. Fiecare tipar este scris aici pe rădăcina ק־ט־ל. Alegeți un tipar pentru a-i vedea cuvintele.',
+    wheel: 'Roata tiparelor nominale',
+    tendency: 'Familiile sunt tendințe, nu reguli: un tipar poate avea mai multe sensuri.',
+    size: 'O etichetă mai mare înseamnă mai multe cuvinte cu acest tipar pe site.',
+    outer: 'Inelul interior cuprinde tiparele cele mai tipice ale fiecărei familii. Inelul exterior cuprinde alte tipare frecvente.',
+    other: 'Alte tipare',
+    failed: 'Numărul de cuvinte nu a putut fi încărcat — tiparele sunt afișate fără el.',
+    shapeFailed: 'Acest tipar nu a putut fi încărcat — încercați din nou.',
+    back: 'Toate tiparele',
+    familyLabel: 'Familia',
+    family: { people: 'Oameni', instruments: 'Unelte', places: 'Locuri', actions: 'Acțiuni', qualities: 'Calități', conditions: 'Stări' },
+    noFamily: 'Fără un sens unic: cuvintele cu acest tipar nu au unul comun.',
+    empty: 'Încă nu există pe site cuvinte cu acest tipar.',
+    words: (n) => `${number(n)} ${wordsWord(n)}`,
+    masculineOt: (n, m) => `Substantive masculine de aici care au la plural terminația ־וֹת: ${number(n)} din ${number(m)}.`,
+    pluralsHeading: 'Substantive masculine cu terminația ־וֹת',
+    plurals: 'Unele substantive masculine primesc la plural terminația ־וֹת (חַלּוֹן, חַלּוֹנוֹת). Ține de forma cuvântului, ca o tendință cu multe excepții: o vocală o sau u aproape de sfârșit și unele tipare. Nu ține de sens.',
+    pluralsSource: 'Pat-El, Comparative Semitic and Hebrew Plural Morphemes (2021)',
+    meaning: {
+      qattal: 'meserii și oameni care fac ceva în mod obișnuit',
+      qatlan: 'o persoană cu o trăsătură sau o ocupație',
+      maqtel: 'unelte și aparate',
+      maqtela: 'unelte și aparate',
+      miqtelet: 'unelte și aparate',
+      miqtal: 'locuri',
+      miqtala: 'locuri',
+      qtila: "substantivul de acțiune al lui Pa'al",
+      qittul: "substantivul de acțiune al lui Pi'el",
+      haqtala: "substantivul de acțiune al lui Hif'il",
+      aqtala: "substantivul de acțiune al lui Hif'il",
+      heqtel: "substantivul de acțiune al lui Hif'il",
+      hiqqatlut: "substantivul de acțiune al lui Nif'al",
+      hitqatlut: "substantivul de acțiune al lui Hitpa'el",
+      qattala: "un substantiv de acțiune al lui Pi'el, mai rar",
+      tqula: 'substantive de acțiune ale rădăcinilor cu litera din mijloc slabă',
+      qatil: 'se poate face: casabil, comestibil',
+      qatul: 'starea care rezultă dintr-o acțiune',
+      mequttal: 'starea care rezultă dintr-o acțiune',
+      muqtal: 'starea care rezultă dintr-o acțiune',
+      qatol: 'culori și calități',
+      qatel: 'stări și calități',
+      qotel: 'cel care face acțiunea: meserii și roluri',
+      qattelet: 'boli',
+      qatlut: 'stări și calități abstracte',
+      qittalon: 'stări și calități abstracte',
+      qtaltal: 'o nuanță mai slabă: -iu, -ui',
+      qtili: 'legat de ceva',
+    },
   },
   endings: { heading: 'Terminații după timp și persoană', person: 'Persoana', prefix: 'Prefix', suffix: 'Sufix' },
   tenses: 'Timp',

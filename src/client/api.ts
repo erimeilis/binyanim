@@ -1,5 +1,5 @@
 import type { Lang } from '../shared/lang';
-import type { RootListItem, RootStats, RootView, SearchHit } from '../shared/types';
+import type { RootListItem, RootStats, RootView, SearchHit, ShapeCounts, ShapeView } from '../shared/types';
 
 async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url);
@@ -28,3 +28,13 @@ export const fetchRoots = (letter: string, lang: Lang = 'en') =>
 export const fetchRootStats = () => getJson<RootStats>('/api/roots/stats');
 
 export const fetchSearch = (q: string, lang: Lang = 'en') => getJson<SearchHit[]>(`/api/search?q=${encodeURIComponent(q)}${langParam(lang, '&')}`);
+
+export const fetchShapeCounts = () => getJson<ShapeCounts>('/api/mishkalim');
+
+/** The words of one shape of the wheel; null when the API knows no such shape. */
+export async function fetchShape(id: string, lang: Lang = 'en'): Promise<ShapeView | null> {
+  const res = await fetch(`/api/mishkal/${encodeURIComponent(id)}${langParam(lang, '?')}`);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`mishkal ${id}: ${res.status}`);
+  return (await res.json()) as ShapeView;
+}
