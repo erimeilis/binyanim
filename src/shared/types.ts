@@ -78,5 +78,7 @@ export interface SearchHit extends Fallback {
   slug: string;
   lemma: string;
   translation: string | null;
+  /** The language whose meaning matched, when it is not one of the page's own: the search moves the page to it. */
+  lang?: Lang;
   matched: { kind: 'form' | 'root' | 'lemma' | 'translation'; slot?: FormSlot };
 }

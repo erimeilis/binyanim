@@ -72,15 +72,17 @@ export default function SearchBox({ navigate, initial = '', onResults, onDone, c
       if (!guard.current.isLatest(id)) return;
       setState('idle');
       const target = autoRoute(hits) ?? { name: 'search' as const, q: query };
-      if (target.name === 'search') onResults?.(query, hits, lang);
+      // A word of another language opens its result in that language; the search page then fetches the meanings in it.
+      const landing = hits[0]?.lang ?? lang;
+      if (target.name === 'search' && landing === lang) onResults?.(query, hits, lang);
       const shown = parseRoute(window.location.pathname, window.location.search);
       // Leaving the page unmounts this box (and the header box keyed by the page); within a page it stays.
       const leftPage = pageKey(target) !== pageKey(shown);
       // A match on the root already shown stays in place: the root page brings the opened form into view itself.
       const sameRoot = target.name === 'root' && !leftPage;
-      navigate(target, sameRoot ? { scroll: false } : undefined);
+      navigate(target, { scroll: !sameRoot, lang: landing });
       // On another root only a matched form is worth leaving the top of the page for.
-      if (target.name === 'root' && (sameRoot || target.form)) requestReveal(hrefFor(target, lang));
+      if (target.name === 'root' && (sameRoot || target.form)) requestReveal(hrefFor(target, landing));
       onDone?.(!!form.current?.contains(document.activeElement), leftPage);
     } catch {
       if (guard.current.isLatest(id)) setState('error');
