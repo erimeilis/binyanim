@@ -514,10 +514,20 @@ describe('languages', () => {
   });
   it('searches meanings in the language, then in English', async () => {
     expect(await slugs('писати', 'uk')).toEqual(['1-lichtov']);
-    expect(await slugs('писати', 'en')).toEqual([]);
     expect(await slugs('scrie', 'ro')).toEqual(['1-lichtov']);
     for (const l of ['en', 'uk', 'ro']) expect(await slugs('write', l)).toEqual(['1-lichtov']);
     expect(((await ask('/api/search?q=write&lang=uk')) as SearchHit[])[0].translation).toBe('писати, пʼятнати');
+  });
+  it('finds a word of another language when the page has none, and says which language it is', async () => {
+    const hits = async (q: string, l: string) => (await ask(`/api/search?q=${encodeURIComponent(q)}&lang=${l}`)) as SearchHit[];
+    for (const [q, found, from] of [['писати', 'uk', ['en', 'ro']], ['scrie', 'ro', ['en', 'uk']], ['învăța', 'ro', ['en', 'uk']]] as const) {
+      for (const l of from) expect((await hits(q, l)).map((h) => [h.slug, h.lang]), `${q} from ${l}`).toEqual([['1-lichtov', found]]);
+      expect((await hits(q, found)).map((h) => [h.slug, h.lang]), `${q} at home`).toEqual([['1-lichtov', undefined]]);
+    }
+    // Meanings stay in the language asked for, and an English word keeps the page where it is.
+    expect((await hits('писати', 'ro'))[0].translation).toBe('a scrie, a învăța');
+    expect((await hits('write', 'uk'))[0].lang).toBeUndefined();
+    expect(await hits('ґґґ', 'en')).toEqual([]);
   });
   it('finds a word however its apostrophe or diacritics are typed', async () => {
     for (const q of ["п'ятнати", 'п’ятнати', 'пʼятнати', 'ПʼЯТНАТИ']) expect(await slugs(q, 'uk'), q).toEqual(['1-lichtov']);

@@ -2,7 +2,7 @@ import { BINYANIM } from '../../content/binyanim';
 import { SLOTS } from '../../content/endings';
 import { ACTIVE_VERSION_SQL, activeVersionSql } from '../../scripts/sync/emit-sql';
 import { baseLetter, plain, withFinalLetters } from '../shared/hebrew';
-import type { Lang } from '../shared/lang';
+import { LANGS, type Lang } from '../shared/lang';
 import { searchWords } from '../shared/searchWords';
 import { SAME_MEANING } from '../../content/same-meaning';
 import { SHAPES, shapeById, shapeOfWord } from '../../content/shapes';
@@ -327,8 +327,7 @@ export async function search(db: D1Database, q: string, lang: Lang = 'en'): Prom
     return hits;
   }
 
-  // The visitor's language first, then English: it is what the page shows where a meaning is not translated yet.
-  const lookups = [...new Set<Lang>([lang, 'en'])].flatMap((l) => {
+  const lookup = (l: Lang): D1PreparedStatement[] => {
     const patterns = searchWords(q, l)
       .split(' ')
       .filter((w) => w !== '')
@@ -337,12 +336,25 @@ export async function search(db: D1Database, q: string, lang: Lang = 'en'): Prom
       .filter((pattern) => utf8Bytes(pattern) <= MAX_LIKE_BYTES);
     if (patterns.length === 0) return [];
     const cond = patterns.map(() => `v.${WORDS_COLUMN[l]} LIKE ? ESCAPE '\\'`).join(' AND ');
-    return db
-      .prepare(`SELECT ${hitColumns(lang)} FROM verbs v ${JOIN_ROOT} WHERE ${VERB_VERSION} AND ${cond} ORDER BY v.id LIMIT ${MAX_HITS}`)
-      .bind(...patterns);
-  });
-  if (lookups.length === 0) return hits;
+    return [
+      db
+        .prepare(`SELECT ${hitColumns(lang)} FROM verbs v ${JOIN_ROOT} WHERE ${VERB_VERSION} AND ${cond} ORDER BY v.id LIMIT ${MAX_HITS}`)
+        .bind(...patterns),
+    ];
+  };
   // One batch reads one data version: a sync's swap between the lookups would give the same verb two ids.
-  for (const { results } of await db.batch<HitRow>(lookups)) add(results, () => ({ kind: 'translation' }));
+  const run = async (lookups: D1PreparedStatement[]) => {
+    if (lookups.length === 0) return;
+    for (const { results } of await db.batch<HitRow>(lookups)) add(results, () => ({ kind: 'translation' }));
+  };
+  // The visitor's language first, then English: it is what the page shows where a meaning is not translated yet.
+  const own = [...new Set<Lang>([lang, 'en'])];
+  await run(own.flatMap(lookup));
+  // Only a word unknown there is looked up in the other languages: Romanian "face" is no answer to English "face".
+  for (const other of LANGS.filter((l) => !own.includes(l))) {
+    if (hits.length > 0) break;
+    await run(lookup(other));
+    for (const hit of hits) hit.lang = other;
+  }
   return hits;
 }

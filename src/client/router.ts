@@ -6,10 +6,11 @@ import { parseRoute, type Route } from '../shared/route';
 
 export { parseRoute, type Route };
 
-/** How navigate changes history: `replace` swaps the current entry; `scroll: false` keeps the scroll position. */
+/** How navigate changes history: `replace` swaps the current entry; `scroll: false` keeps the scroll position; `lang` opens the page in another language. */
 export interface NavigateOptions {
   replace?: boolean;
   scroll?: boolean;
+  lang?: Lang;
 }
 export type Navigate = (r: Route, opts?: NavigateOptions) => void;
 
@@ -129,7 +130,7 @@ export function useRoute(): Routing {
   const navigate = useCallback<Navigate>((r, opts = {}) => {
     dropReveal();
     // The address bar names the language on screen, so a navigation started before a switch still lands in the new one.
-    const to = currentLang();
+    const to = opts.lang ?? currentLang();
     const href = hrefFor(r, to);
     const same = href === currentPath();
     if (same || opts.replace) window.history.replaceState(null, '', href);
