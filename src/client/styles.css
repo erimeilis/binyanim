@@ -1005,12 +1005,14 @@
   .word {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto 1fr;
     align-content: start;
     column-gap: 1.25rem;
   }
 
+  /* Beside both rows on the left, so the handwriting does not push the links down. */
   .word-name {
-    grid-area: 1 / 2;
+    grid-area: 1 / 2 / span 2;
     font-size: 1.65rem;
     line-height: 1.2;
   }
@@ -1021,7 +1023,7 @@
   }
 
   .word-links {
-    grid-column: 1 / -1;
+    grid-area: 2 / 1;
     padding-top: 0.3rem;
     color: var(--muted);
     font-size: 0.9375rem;

@@ -1,7 +1,7 @@
 import { ACTION_NOUN_PATTERN } from '../../../content/mishkalim';
 import { shapeOfWord } from '../../../content/shapes';
 import type { Text } from '../../../content/text';
-import { rootRadicals } from '../../shared/hebrew';
+import { plain, rootRadicals } from '../../shared/hebrew';
 import { otherGenderEnding, usualPlural } from '../../shared/plural';
 import type { FormSlot, WordView } from '../../shared/types';
 import { withoutEmoji } from '../../shared/withoutEmoji';
@@ -32,7 +32,7 @@ function NounIcon({ gender, number, label }: { gender: WordView['gender']; numbe
 }
 
 /**
- * One word of a root: the word on the right edge, where Hebrew starts; on the left its meaning, a noun's gender and
+ * One word of a root: the word on the right edge, where Hebrew starts, with its handwriting under it; on the left its meaning, a noun's gender and
  * unusual plural, its pattern and its Pealim page. A pattern on the wheel links to its page. With `root` (on a pattern's page)
  * the card links to the word's root instead, the one place where letters are coloured.
  */
@@ -54,9 +54,10 @@ export default function WordCard({ word: w, navigate, root }: {
   const other = gender && otherGenderEnding(gender, plural) ? text.words.otherEnding[gender] : null;
   return (
     <li className="word">
-      <span className="word-name" dir="rtl" lang="he">
-        {w.lemma}
-      </span>
+      <div className="word-name" dir="rtl" lang="he">
+        <span className="block">{w.lemma}</span>
+        <span className="hand block">{plain(w.lemma)}</span>
+      </div>
       <div className="word-about">
         {(gender || w.translation) && (
           <div className="word-line">

@@ -222,7 +222,7 @@ export const uk: Text = {
     passiveOf: (lemma, meaning) => `пасив до ${lemma}${meaning ? ` (${meaning})` : ''}`,
     rarelyUsed: (lemma, meaning) => `рідковживане; пасив до ${lemma}${meaning ? ` — ${meaning}` : ''}`,
   },
-  footer: 'Форми дієслів узято з Pealim',
+  footer: { source: 'Основне джерело', madeBy: 'Зроблено в' },
   notes: {
     'The final radical of this word can assimilate with the suffix in inflected forms.':
       'Остання коренева літера цього слова може зливатися із суфіксом у змінених формах.',
