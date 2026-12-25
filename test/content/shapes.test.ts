@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FAMILIES, SHAPES, shapeById, shapeOfWord } from '../../content/shapes';
+import { FAMILIES, SHAPES, shapeById, shapeOfWord } from '@/content/shapes';
 
 describe('shapes of the wheel', () => {
   it('has 58 shapes, 14 inner, with unique ids', () => {

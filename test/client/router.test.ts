@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalRootHref, hrefFor, pageKey, parseRoute, popScrollsToTop, startHref, switchPath } from '../../src/client/router';
+import { canonicalRootHref, hrefFor, pageKey, parseRoute, popScrollsToTop, startHref, switchPath } from '@/src/client/router';
 
 describe('root keys written another way', () => {
   const dvr = encodeURIComponent('דבר');

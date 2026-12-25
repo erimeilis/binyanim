@@ -1,25 +1,41 @@
 import { parse, type HTMLElement } from 'node-html-parser';
-import { PEALIM_LABEL } from '../../content/binyanim';
-import type { Binyan, RootNote } from '../../src/shared/types';
+import { BINYANIM } from '@/content/binyanim';
+import { personOf, SLOTS, tenseOf } from '@/content/endings';
+import { isRadical, type Binyan, type FormSlot, type RootNote, type Tense, type Voice } from '@/src/shared/types';
+import { clean } from './pealim-text';
 
 export interface PealimPage {
   binyan: Binyan | null;
   rootNotes: RootNote[];
+  /** The spelling without points of each form that has one of its own, by cell id. */
   everyday: Record<string, string>;
 }
 
-const BIDI = /[‎‏‪-‮⁦-⁩؜]/g;
-const NO_PROPERTIES = 'This root does not have any special conjugation properties.';
+const TENSE_CELL: Readonly<Record<Tense, string>> = { present: 'AP', past: 'PERF', future: 'IMPF', imperative: 'IMP', infinitive: 'INF' };
 
-const clean = (s: string): string => s.replace(BIDI, '').replace(/\s+/g, ' ').trim();
+/** Pealim's id of a slot's table cell, e.g. 'past.1s' -> 'PERF-1s', 'infinitive' -> 'INF-L'; a passive verb's has a prefix. */
+export const cellId = (slot: FormSlot, voice: Voice): string =>
+  `${voice === 'passive' ? 'passive-' : ''}${TENSE_CELL[tenseOf(slot)]}-${personOf(slot) ?? 'L'}`;
 
+const CELL_IDS = new Set(SLOTS.flatMap((slot) => [cellId(slot, 'active'), cellId(slot, 'passive')]));
+
+/** Pealim's label of a binyan ("PI'EL", with any apostrophe) is the site's own name for it in capitals. */
 export function binyanFromLabel(label: string): Binyan | null {
-  const key = clean(label).replace(/[’‘`]/g, "'").toUpperCase();
-  return Object.hasOwn(PEALIM_LABEL, key) ? PEALIM_LABEL[key] : null;
+  const name = clean(label).replace(/[’‘`]/g, "'").toUpperCase();
+  return BINYANIM.find((b) => b.name.toUpperCase() === name)?.id ?? null;
 }
 
 /** The subject of a note: "The <position> radical of this word …". Any other position the note names is its object. */
 const SUBJECT = /\bthe (first|initial|second|middle|third|final|last) radical of this word\b/gi;
+
+/** The words a note uses for a position, and the root letter each names; "middle" names one only among three. */
+const POSITIONS: readonly { word: RegExp; radical: (count: number) => number | null }[] = [
+  { word: /\b(first|initial)\b/, radical: () => 1 },
+  { word: /\bsecond\b/, radical: () => 2 },
+  { word: /\bmiddle\b/, radical: (count) => (count === 3 ? 2 : null) },
+  { word: /\bthird\b/, radical: () => 3 },
+  { word: /\b(final|last)\b/, radical: (count) => count },
+];
 
 /**
  * The radical a note is about. When the note has a subject phrase ("The first radical of this word can assimilate
@@ -29,58 +45,48 @@ const SUBJECT = /\bthe (first|initial|second|middle|third|final|last) radical of
 export function radicalOf(sentence: string, count: number): RootNote['radical'] {
   const subjects = [...sentence.matchAll(SUBJECT)].map((m) => m[1]);
   const s = (subjects.length > 0 ? subjects.join(' ') : sentence).toLowerCase();
-  const found = new Set<string>();
-  if (/\b(first|initial)\b/.test(s)) found.add('1');
-  if (/\bsecond\b/.test(s)) found.add('2');
-  if (/\bmiddle\b/.test(s)) found.add(count === 3 ? '2' : 'middle4');
-  if (/\bthird\b/.test(s)) found.add('3');
-  if (/\b(final|last)\b/.test(s)) found.add(String(count));
-  if (found.size !== 1) return null;
-  const n = Number([...found][0]);
-  return n === 1 || n === 2 || n === 3 || n === 4 ? n : null;
+  const named = new Set(POSITIONS.filter(({ word }) => word.test(s)).map(({ radical }) => radical(count)));
+  const [only] = named;
+  return named.size === 1 && isRadical(only) ? only : null;
 }
 
 /**
  * Notes with their radical re-derived from the text and the root's radical count. A cached page keeps the radical the
  * parser of its day stored; every consumer reads notes through this, so a parser change reaches cached pages too.
  */
-export function withRadicals(notes: readonly RootNote[], count: number): RootNote[] {
-  return notes.map((n) => ({ text: n.text, radical: radicalOf(n.text, count) }));
+export const withRadicals = (notes: readonly { text: string }[], count: number): RootNote[] =>
+  notes.map(({ text }) => ({ text, radical: radicalOf(text, count) }));
+
+const textOf = (el: HTMLElement | null | undefined): string => clean(el?.text ?? '');
+
+/** The paragraphs right after an element, up to the first thing that is no paragraph. */
+function paragraphsAfter(el: HTMLElement): HTMLElement[] {
+  const next = el.nextElementSibling;
+  return next?.tagName === 'P' ? [next, ...paragraphsAfter(next)] : [];
 }
 
-function nextElement(el: HTMLElement): HTMLElement | null {
-  let n = el.nextElementSibling;
-  return n ?? null;
+const NO_PROPERTIES = 'This root does not have any special conjugation properties.';
+
+/** The notes under the "Root: ד - ב - ר" line; none without it. */
+function notesOf(paragraphs: readonly HTMLElement[]): RootNote[] {
+  const rootLine = paragraphs.find((p) => textOf(p).startsWith('Root:'));
+  if (!rootLine) return [];
+  const letters = textOf(rootLine).replace(/^Root:/, '').split('-').filter((x) => x.trim() !== '');
+  const notes = paragraphsAfter(rootLine).map((p) => ({ text: textOf(p) }));
+  return withRadicals(notes.filter(({ text }) => text !== '' && text !== NO_PROPERTIES), letters.length);
 }
+
+/** "~ דיברתי" under a form's cell: how it is written without points. */
+const everydayOf = (cell: HTMLElement): string => textOf(cell.querySelector('span.chaser')).replace(/^~\s*/, '');
 
 export function parsePealimPage(html: string): PealimPage {
-  const root = parse(html);
-  const paragraphs = root.querySelectorAll('p');
-
-  const verbP = paragraphs.find((el) => /^Verb\s*[–-]/.test(clean(el.text)));
-  const binyan = verbP ? binyanFromLabel(verbP.querySelector('b')?.text ?? '') : null;
-
-  const rootP = paragraphs.find((el) => clean(el.text).startsWith('Root:'));
-  const rootNotes: RootNote[] = [];
-  if (rootP) {
-    const letters = clean(rootP.text).replace(/^Root:/, '').split('-').map((x) => x.trim()).filter(Boolean);
-    const count = letters.length;
-    for (let el = nextElement(rootP); el && el.tagName === 'P'; el = nextElement(el)) {
-      const text = clean(el.text);
-      if (text === '' || text === NO_PROPERTIES) continue;
-      rootNotes.push({ text, radical: radicalOf(text, count) });
-    }
-  }
-
-  const everyday: Record<string, string> = {};
-  for (const cell of root.querySelectorAll('div[id]')) {
-    const id = cell.getAttribute('id');
-    if (!id || !/^(passive-)?(PERF|AP|IMPF|IMP|INF)-/.test(id)) continue;
-    const chaser = cell.querySelector('span.chaser');
-    if (!chaser) continue;
-    const value = clean(chaser.text).replace(/^~\s*/, '').trim();
-    if (value) everyday[id] = value;
-  }
-
-  return { binyan, rootNotes, everyday };
+  const page = parse(html);
+  const paragraphs = page.querySelectorAll('p');
+  const verbLine = paragraphs.find((p) => /^Verb\s*[–-]/.test(textOf(p)));
+  const cells = page.querySelectorAll('div[id]').filter(({ id }) => CELL_IDS.has(id));
+  return {
+    binyan: binyanFromLabel(textOf(verbLine?.querySelector('b'))),
+    rootNotes: notesOf(paragraphs),
+    everyday: Object.fromEntries(cells.map((cell) => [cell.id, everydayOf(cell)] as const).filter(([, spelling]) => spelling !== '')),
+  };
 }

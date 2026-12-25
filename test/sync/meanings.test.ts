@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs';
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
-import { buildRows, type PealimEntry } from '../../scripts/sync/build-rows';
-import { buildWords } from '../../scripts/sync/build-words';
-import { emitDataSql, emitSwapSql } from '../../scripts/sync/emit-sql';
-import { fillMeanings } from '../../scripts/sync/fill-local';
-import { emptyReport, meaningLines, translate } from '../../scripts/sync/meanings';
-import { parsePealimPage } from '../../scripts/sync/pealim-page';
-import { fixtureWords } from '../helpers/fixtureWords';
-import { migrate } from '../helpers/migrate';
+import { buildRows, type PealimEntry } from '@/scripts/sync/build-rows';
+import { buildWords } from '@/scripts/sync/build-words';
+import { emitDataSql, emitSwapSql } from '@/scripts/sync/emit-sql';
+import { fillMeanings } from '@/scripts/sync/fill-local';
+import { meaningLines, meaningReport, translate } from '@/scripts/sync/meanings';
+import { parsePealimPage } from '@/scripts/sync/pealim-page';
+import { fixtureWords } from '@/test/helpers/fixtureWords';
+import { migrate } from '@/test/helpers/migrate';
 
 const entries: PealimEntry[] = JSON.parse(readFileSync('test/fixtures/entries.json', 'utf8'));
 const pages = new Map(entries.map((e) => [e.slug, parsePealimPage(readFileSync(`test/fixtures/${e.slug}.html`, 'utf8'))]));
@@ -41,16 +41,13 @@ describe('meanings in other languages', () => {
     expect(verb(buildRows(entries, pages, passives, {}), '2-ledaber:passive').meanings).toEqual({ uk: null, ro: null });
   });
   it('fill words by slug', () => {
-    const report = emptyReport();
     const entry = { slug: '6000-dibur', root: 'ד־ב־ר', lemma: 'דיבור', translation: 'speech', sourceUrl: 'u', kind: null };
-    const [w] = buildWords([entry], new Map(), new Set(['דבר']), report, { '6000-dibur': { en: 'speech', uk: 'мовлення', ro: 'vorbire' } });
+    const [w] = buildWords([entry], new Map(), new Set(['דבר']), { '6000-dibur': { en: 'speech', uk: 'мовлення', ro: 'vorbire' } });
     expect(w.meanings).toEqual({ uk: 'мовлення', ro: 'vorbire' });
-    expect(report).toEqual(emptyReport());
   });
   it('never read a key off the object prototype', () => {
-    const report = emptyReport();
-    expect(translate('constructor', 'x', {}, report)).toEqual({ uk: null, ro: null });
-    expect(report.missing).toEqual(['constructor']);
+    expect(translate('constructor', 'x', {})).toEqual({ uk: null, ro: null });
+    expect(meaningReport([{ key: 'constructor', english: 'x' }], {})).toEqual({ missing: ['constructor'], stale: [] });
   });
   it('are listed in the sync report with the file to edit', () => {
     expect(meaningLines('word', { missing: ['a'], stale: ['b'] })).toEqual([
@@ -69,25 +66,27 @@ describe('meanings:local', () => {
     const load = (res: typeof plain) => {
       const db = new Database(':memory:');
       migrate(db);
-      for (const f of emitDataSql(res, 3, 500, fixtureWords(res))) db.exec(f);
-      db.exec(emitSwapSql(3));
+      for (const f of emitDataSql(res, 3, fixtureWords(res))) db.exec(f);
+      db.exec(emitSwapSql(3).join(';\n'));
       return db;
     };
     const filled = load(plain);
-    const { sql, report } = await fillMeanings({ query: async <T,>(_db: string, q: string) => filled.prepare(q).all() as T[] }, verbs, words);
-    filled.exec(sql);
+    const { statements, report } = await fillMeanings({ query: async <T,>(q: string) => filled.prepare(q).all() as T[] }, verbs, words);
+    filled.exec(statements.join(';\n'));
     const dump = (db: Database.Database) => db.prepare('SELECT * FROM verbs ORDER BY id').all();
     expect(dump(filled)).toEqual(dump(load(buildRows(entries, pages, undefined, verbs))));
-    expect(filled.prepare("SELECT translation_uk AS uk, translation_ro AS ro FROM words WHERE slug = '6000-dibur'").get()).toEqual({ uk: 'мовлення', ro: 'vorbire' });
+    expect(filled.prepare("SELECT translation_uk AS uk, translation_ro AS ro, lemma_plain AS plain, translation_words AS en, translation_words_uk AS ukWords, translation_words_ro AS roWords FROM words WHERE slug = '6000-dibur'").get()).toEqual({
+      uk: 'мовлення', ro: 'vorbire', plain: 'דיבור', en: ' speech talk speaking talking ', ukWords: ' мовлення ', roWords: ' vorbire ',
+    });
     expect(report).toContain('verb meanings without uk/ro:');
     // A sync that finishes between the reads and the writes keeps its own rows.
     const synced = load(plain);
-    const late = await fillMeanings({ query: async <T,>(_db: string, q: string) => synced.prepare(q).all() as T[] }, verbs, words);
-    for (const f of emitDataSql({ ...plain, verbs: [...plain.verbs].reverse() }, 4, 500, fixtureWords(plain, {}))) synced.exec(f);
-    synced.exec(emitSwapSql(4));
+    const late = await fillMeanings({ query: async <T,>(q: string) => synced.prepare(q).all() as T[] }, verbs, words);
+    for (const f of emitDataSql({ ...plain, verbs: [...plain.verbs].reverse() }, 4, fixtureWords(plain, {}))) synced.exec(f);
+    synced.exec(emitSwapSql(4).join(';\n'));
     const v4 = () => synced.prepare('SELECT * FROM verbs WHERE version = 4 ORDER BY id').all();
     const before = v4();
-    synced.exec(late.sql);
+    synced.exec(late.statements.join(';\n'));
     expect(before.length).toBeGreaterThan(0);
     expect(v4()).toEqual(before);
   });

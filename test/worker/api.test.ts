@@ -1,18 +1,19 @@
 import { readFileSync } from 'node:fs';
 import Database from 'better-sqlite3';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { SAME_MEANING } from '../../content/same-meaning';
-import { SHAPES } from '../../content/shapes';
-import { buildRows, type PealimEntry } from '../../scripts/sync/build-rows';
-import { emitDataSql, emitSwapSql } from '../../scripts/sync/emit-sql';
-import { parsePealimPage } from '../../scripts/sync/pealim-page';
-import type { Lang } from '../../src/shared/lang';
-import type { RootListItem, RootStats, RootView, SearchHit, ShapeCounts, ShapeView } from '../../src/shared/types';
-import app from '../../src/worker/index';
-import { formSearchSql, getRoot, getShape, search as searchDb, shapeCounts } from '../../src/worker/queries';
-import { d1 } from '../helpers/d1';
-import { fixtureWords } from '../helpers/fixtureWords';
-import { migrate } from '../helpers/migrate';
+import { SAME_MEANING } from '@/content/same-meaning';
+import { SHAPES } from '@/content/shapes';
+import { buildRows, type PealimEntry } from '@/scripts/sync/build-rows';
+import { emitDataSql, emitSwapSql } from '@/scripts/sync/emit-sql';
+import { parsePealimPage } from '@/scripts/sync/pealim-page';
+import type { Lang } from '@/src/shared/lang';
+import type { RootListItem, RootStats, RootView, SearchHit, ShapeCounts, ShapeView, VerbHit } from '@/src/shared/types';
+import app from '@/src/worker/index';
+import { getRoot, getShape, shapeCounts } from '@/src/worker/queries';
+import { formSearchSql, search as searchDb } from '@/src/worker/search';
+import { d1 } from '@/test/helpers/d1';
+import { fixtureWords } from '@/test/helpers/fixtureWords';
+import { migrate } from '@/test/helpers/migrate';
 
 const entries: PealimEntry[] = JSON.parse(readFileSync('test/fixtures/entries.json', 'utf8'));
 const pages = new Map(entries.map((e) => [e.slug, parsePealimPage(readFileSync(`test/fixtures/${e.slug}.html`, 'utf8'))]));
@@ -23,8 +24,8 @@ let env: { DB: D1Database; ASSETS: Fetcher };
 beforeAll(() => {
   const db = new Database(':memory:');
   migrate(db);
-  for (const f of emitDataSql(result, 1, 500, fixtureWords(result))) db.exec(f);
-  db.exec(emitSwapSql(1));
+  for (const f of emitDataSql(result, 1, fixtureWords(result))) db.exec(f);
+  db.exec(emitSwapSql(1).join(';\n'));
   const nfc = (s: string) => s.normalize('NFC');
   const addRoot = (root: string, key: string, id: number, slug: string) => {
     db.prepare('INSERT INTO roots VALUES (1, ?, ?, ?, ?, ?, ?, 1)').run(nfc(key), nfc(root), 'שבר', 'ש', '[]', '[]');
@@ -48,7 +49,10 @@ beforeAll(() => {
 
 const raw = (path: string) => app.request(path, {}, env);
 const get = async (path: string) => (await raw(path)).json() as any;
-const search = async (q: string): Promise<SearchHit[]> => get('/api/search?q=' + encodeURIComponent(q));
+const search = async (q: string): Promise<VerbHit[]> => get('/api/search?q=' + encodeURIComponent(q));
+/** The search as the site asks for it: verbs, then other words. */
+const searchAll = async (q: string, lang = 'en'): Promise<SearchHit[]> => get(`/api/search?q=${encodeURIComponent(q)}&words=1&lang=${lang}`);
+const slugs = (hits: SearchHit[]) => hits.map((h) => h.slug);
 
 describe('GET /api/root/:key', () => {
   it('returns all verbs of a root', async () => {
@@ -70,7 +74,7 @@ describe('GET /api/root/:key', () => {
     add.run(2, 'hitpael', 'active', '158-lehitarech', 'to be extended, to last', 'подовжуватися, тривати', 'a se prelungi, a dura');
     add.run(3, 'hufal', 'passive', '157-lehaarich', 'to be extended, to be prolonged', 'бути продовженим', 'a fi extins, a fi prelungit');
     add.run(4, 'hifil', 'active', '157-lehaarich', 'to extend, to prolong', 'подовжувати', 'a extinde, a prelungi');
-    db.exec(emitSwapSql(1));
+    db.exec(emitSwapSql(1).join(';\n'));
     const group = SAME_MEANING.find((c) => c.verbs.includes('156-leeroch:active'))!;
     expect(group.verbs).toContain('157-lehaarich:passive');
     const comments = async (lang: Lang) =>
@@ -217,6 +221,48 @@ describe('GET /api/search', () => {
   it('gives one hit per verb', async () => {
     const hits = await search('דבר');
     expect(new Set(hits.map((h) => h.verbId)).size).toBe(hits.length);
+  });
+});
+
+describe('searching words that are not verbs', () => {
+  it('finds a word by its spelling, with or without points, or in its plain final letters', async () => {
+    for (const q of ['דיבור', 'דִּיבּוּר']) {
+      expect(await searchAll(q), q).toEqual([
+        {
+          key: 'דבר', root: 'ד־ב־ר', slug: '6000-dibur', lemma: 'דִּיבּוּר'.normalize('NFC'), translation: 'speech, talk; speaking, talking',
+          pos: 'noun', gender: 'masculine', pattern: 'kittul', patternKey: 'qittul', sourceUrl: 'https://www.pealim.com/dict/6000-dibur/',
+          plural: 'דִּבּוּרִים'.normalize('NFC'), matched: { kind: 'lemma' },
+        },
+      ]);
+    }
+  });
+  it('gives the words of a root after its verbs', async () => {
+    const hits = await searchAll('דבר');
+    expect(slugs(hits).at(-1)).toBe('6000-dibur');
+    expect(hits.at(-1)!.matched.kind).toBe('root');
+    expect(hits.slice(0, -1).every((h) => 'verbId' in h)).toBe(true);
+  });
+  it('finds the beginning of a word only when nothing else is found', async () => {
+    expect(slugs(await searchAll('דיבו'))).toEqual(['6000-dibur']);
+    expect(slugs(await searchAll('דיברתי'))).not.toContain('6000-dibur');
+  });
+  it('finds a word by its meaning, beside the verbs', async () => {
+    expect(slugs(await searchAll('speech'))).toEqual(['6000-dibur']);
+    const talk = await searchAll('TALK');
+    expect(slugs(talk)).toEqual(expect.arrayContaining(['2-ledaber', '6000-dibur']));
+    expect('verbId' in talk[0]).toBe(true);
+  });
+  it('does not send them to a page that does not ask for them', async () => {
+    expect(await search('speech')).toEqual([]);
+    expect((await search('talk')).every((h) => 'verbId' in h)).toBe(true);
+  });
+  it('finds nothing new, and does not fail, before a sync has filled what it looks in', async () => {
+    const db = new Database(':memory:');
+    migrate(db);
+    db.exec("INSERT INTO meta VALUES ('active_version', '1')");
+    db.prepare("INSERT INTO roots VALUES (1, 'כתב', 'כ־ת־ב', 'כתב', 'כ', '[]', '[]', 1)").run();
+    db.prepare("INSERT INTO words (version, slug, root_key, lemma, translation, pos, source_url) VALUES (1, 'a', 'כתב', 'מִכְתָּב', 'letter', 'noun', 'https://example.test')").run();
+    for (const q of ['letter', 'מכתב']) expect(await searchDb(d1(db), q), q).toEqual([]);
   });
 });
 
@@ -391,12 +437,12 @@ describe('getRoot during a swap', () => {
   const racing = (n: number) => {
     const db = new Database(':memory:');
     migrate(db);
-    for (const f of emitDataSql(result, 1, 500)) db.exec(f);
-    db.exec(emitSwapSql(1));
-    for (const f of emitDataSql(reversed, 2, 500)) db.exec(f);
+    for (const f of emitDataSql(result, 1)) db.exec(f);
+    db.exec(emitSwapSql(1).join(';\n'));
+    for (const f of emitDataSql(reversed, 2)) db.exec(f);
     const inner = d1(db);
     let calls = 0;
-    const tick = () => { if (++calls === n) db.exec(emitSwapSql(2)); };
+    const tick = () => { if (++calls === n) db.exec(emitSwapSql(2).join(';\n')); };
     const wrap = (stmt: any): any => ({
       ...stmt,
       bind: (...args: unknown[]) => wrap(stmt.bind(...args)),
@@ -442,8 +488,8 @@ describe('languages', () => {
       const db = new Database(':memory:');
       migrate(db);
       const rows = buildRows(entries, pages, undefined, source);
-      for (const f of emitDataSql(rows, 1, 500, fixtureWords(rows, {}))) db.exec(f);
-      db.exec(emitSwapSql(1));
+      for (const f of emitDataSql(rows, 1, fixtureWords(rows, {}))) db.exec(f);
+      db.exec(emitSwapSql(1).join(';\n'));
       return db;
     };
     const db = load(meanings);
@@ -483,12 +529,14 @@ describe('languages', () => {
     expect(((await ask(`/api/roots?letter=${encodeURIComponent('ד')}&lang=uk`)) as RootListItem[])[0].english).toBeUndefined();
     const hits = (await ask('/api/search?q=vanquish&lang=uk')) as SearchHit[];
     expect(hits[0]).toMatchObject({ translation: 'to vanquish, to exterminate', english: true });
+    // The page already shows this meaning in English, so the search does not leave it.
+    expect(hits[0].lang).toBeUndefined();
   });
   it('marks a root note that has no translation as English', async () => {
     const db = new Database(':memory:');
     migrate(db);
-    for (const f of emitDataSql(result, 1, 500)) db.exec(f);
-    db.exec(emitSwapSql(1));
+    for (const f of emitDataSql(result, 1)) db.exec(f);
+    db.exec(emitSwapSql(1).join(';\n'));
     const known = JSON.parse((db.prepare("SELECT notes FROM roots WHERE key = 'עלה'").get() as { notes: string }).notes)[0];
     db.prepare("UPDATE roots SET notes = ? WHERE key = 'עלה'").run(JSON.stringify([known, { text: 'A new note.', radical: 1 }]));
     expect((await getRoot(d1(db), 'עלה', 'uk'))!.notes.map((n) => n.english)).toEqual([undefined, true]);
@@ -524,10 +572,12 @@ describe('languages', () => {
       for (const l of from) expect((await hits(q, l)).map((h) => [h.slug, h.lang]), `${q} from ${l}`).toEqual([['1-lichtov', found]]);
       expect((await hits(q, found)).map((h) => [h.slug, h.lang]), `${q} at home`).toEqual([['1-lichtov', undefined]]);
     }
-    // Meanings stay in the language asked for, and an English word keeps the page where it is.
+    // Meanings stay in the language asked for.
     expect((await hits('писати', 'ro'))[0].translation).toBe('a scrie, a învăța');
-    expect((await hits('write', 'uk'))[0].lang).toBeUndefined();
     expect(await hits('ґґґ', 'en')).toEqual([]);
+    // English is found from every page too: after a Ukrainian word, an English one brings the page back.
+    for (const l of ['uk', 'ro']) expect((await hits('write', l)).map((h) => [h.slug, h.lang]), `write from ${l}`).toEqual([['1-lichtov', 'en']]);
+    expect((await hits('write', 'en')).map((h) => h.lang)).toEqual([undefined]);
   });
   it('finds a word however its apostrophe or diacritics are typed', async () => {
     for (const q of ["п'ятнати", 'п’ятнати', 'пʼятнати', 'ПʼЯТНАТИ']) expect(await slugs(q, 'uk'), q).toEqual(['1-lichtov']);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { WORD_MEANINGS } from '../../content/meanings/words';
-import { withoutEmoji } from '../../src/shared/withoutEmoji';
+import { WORD_MEANINGS } from '@/content/meanings/words';
+import { withoutEmoji } from '@/src/shared/withoutEmoji';
 
 describe('withoutEmoji', () => {
   it('takes the pictures out, wherever they stand', () => {

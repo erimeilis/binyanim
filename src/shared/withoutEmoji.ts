@@ -11,7 +11,7 @@ export function withoutEmoji(meaning: string): string {
       const words = sense.replace(EMOJI, '');
       // Nothing taken out, or nothing left but a note in parentheses: the sense stays as it is written.
       if (words === sense || words.replace(/\([^()]*\)/g, '').trim() === '') return sense;
-      return /^\s*/.exec(sense)![0] + words.replace(/\s{2,}/g, ' ').trim();
+      return sense.slice(0, sense.length - sense.trimStart().length) + words.replace(/\s{2,}/g, ' ').trim();
     })
     .join(';');
 }

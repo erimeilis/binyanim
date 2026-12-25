@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { searchWords } from '../../src/shared/searchWords';
+import { searchWords } from '@/src/shared/searchWords';
 
 describe('searchWords', () => {
   it('spells English as before: lower case, one space around each word', () => {

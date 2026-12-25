@@ -1,25 +1,4 @@
 /**
- * A search asks the root page to bring its match into view. The request names the exact address the search selected
- * (root, verb and form) and waits here until that root has rendered. A later change of selection (Back, a tap, another
- * search) makes it stale: the router drops it. Taps and history navigation never send it.
- */
-export const REVEAL_EVENT = 'binyanim:reveal';
-
-let pending: string | null = null;
-
-/** Called after navigating to the match. The event wakes a root page that is already on screen. */
-export const requestReveal = (href: string): void => {
-  pending = href;
-  window.dispatchEvent(new Event(REVEAL_EVENT));
-};
-
-export const pendingReveal = (): string | null => pending;
-
-export const dropReveal = (): void => {
-  pending = null;
-};
-
-/**
  * How far to scroll (down is positive) so that the span top..bottom is wholly inside the view, or, when it is taller
  * than the view, so that it starts at the view's top. 0 when it is already visible.
  */
@@ -70,6 +49,20 @@ export function showTop(el: HTMLElement): void {
   if (top < viewTop() || top > window.innerHeight - 40) scrollToTop(el);
 }
 
+/** Scrolls a form and its breakdown into view; the breakdown takes the form's focus when the form itself has to leave it. */
+function bringIntoView(form: HTMLElement, matters: 'form' | 'breakdown'): void {
+  const row = form.getBoundingClientRect();
+  const breakdown = document.getElementById(form.getAttribute('aria-controls') ?? '') ?? form;
+  const opened = breakdown.getBoundingClientRect();
+  const top = viewTop();
+  const bothFit = fitsView(opened.bottom - row.top);
+  const by = scrollToShow(bothFit || matters === 'form' ? row.top : opened.top, opened.bottom, top, viewBottom());
+  if (by === 0) return;
+  window.scrollBy({ top: by, behavior: scrollBehavior() });
+  // Focus must not stay on a button that has just left the view.
+  if (row.top - by < top && document.activeElement === form) breakdown.focus({ preventScroll: true });
+}
+
 /**
  * Scrolls the open form and its breakdown into view together, if any part is off screen; when the window is too low for
  * both, the one that matters: after a tap the breakdown, which then takes the form's focus with it; after a search the
@@ -79,16 +72,6 @@ export function showOpenForm(panel: HTMLElement, matters: 'form' | 'breakdown'):
   const form = panel.querySelector<HTMLElement>('[aria-expanded="true"]');
   if (!form) return false;
   if (matters === 'form' && focusIsNowhere()) form.focus({ preventScroll: true });
-  const row = form.getBoundingClientRect();
-  const breakdown = document.getElementById(form.getAttribute('aria-controls') ?? '') ?? form;
-  const opened = breakdown.getBoundingClientRect();
-  const top = viewTop();
-  const bottom = viewBottom();
-  const bothFit = fitsView(opened.bottom - row.top);
-  const by = scrollToShow(bothFit || matters === 'form' ? row.top : opened.top, opened.bottom, top, bottom);
-  if (by === 0) return true;
-  window.scrollBy({ top: by, behavior: scrollBehavior() });
-  // Focus must not stay on a button that has just left the view.
-  if (row.top - by < top && document.activeElement === form) breakdown.focus({ preventScroll: true });
+  bringIntoView(form, matters);
   return true;
 }

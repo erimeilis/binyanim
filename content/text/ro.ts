@@ -1,19 +1,11 @@
+import { counting } from './count';
 import type { Text } from './types';
 
-const rules = new Intl.PluralRules('ro');
-const number = (n: number): string => n.toLocaleString('ro');
+const { number, agree } = counting('ro');
 /** 1 rădăcină, 2 rădăcini, 20 de rădăcini. */
-const rootsWord = (n: number): string => {
-  const form = rules.select(n);
-  return form === 'one' ? 'rădăcină' : form === 'few' ? 'rădăcini' : 'de rădăcini';
-};
-/** 1 cuvânt, 2 cuvinte, 20 de cuvinte. */
-const wordsWord = (n: number): string => {
-  const form = rules.select(n);
-  return form === 'one' ? 'cuvânt' : form === 'few' ? 'cuvinte' : 'de cuvinte';
-};
+const rootsWord = (n: number): string => agree(n, { one: 'rădăcină', few: 'rădăcini', other: 'de rădăcini' });
 
-export const ro: Text = {
+export const RO: Text = {
   title: {
     home: 'Binyanimator — pagina principală',
     roots: 'Binyanimator — rădăcini',
@@ -34,10 +26,10 @@ export const ro: Text = {
     site: 'Căutare pe site',
     close: 'Închideți căutarea',
     clear: 'Ștergeți căutarea',
-    placeholder: 'Formă verbală, rădăcină sau sens',
+    placeholder: 'Cuvânt, rădăcină sau sens',
     searching: 'Se caută…',
     failed: 'Căutarea nu a reușit — încercați din nou.',
-    intro: 'Căutați o formă verbală, o rădăcină sau un sens, în ebraică, română sau engleză.',
+    intro: 'Căutați un verb în orice formă, alt cuvânt, o rădăcină sau un sens, în ebraică, română sau engleză.',
     resultsFor: 'Rezultate pentru',
     quotes: ['„', '”'],
     none: 'Niciun rezultat',
@@ -58,11 +50,11 @@ export const ro: Text = {
     failed: 'Rădăcinile nu au putut fi încărcate — încercați din nou.',
     none: 'Nu există rădăcini cu această literă.',
     startingWith: 'Rădăcini care încep cu',
-    productive: (n) => (n === 1 ? 'productivă' : 'productive'),
+    productive: (n) => agree(n, { one: 'productivă', other: 'productive' }),
     productiveMeans: (min) => `(în cel puțin ${min} din cei 7 binyanim)`,
     badge: (count, productive) => `în ${count} din cei 7 binyanim${productive ? ', productivă' : ''}`,
   },
-  count: { number, rootsWord, roots: (n) => `${number(n)} ${rootsWord(n)}` },
+  count: { number, rootsWord },
   root: {
     missing: {
       heading: 'Rădăcina nu a fost găsită',
@@ -86,6 +78,7 @@ export const ro: Text = {
     changes: 'modificări ale literelor rădăcinii',
   },
   words: {
+    verbs: 'Verbe',
     heading: 'Cuvinte cu această rădăcină',
     other: 'Alte cuvinte',
     pos: {
@@ -120,7 +113,7 @@ export const ro: Text = {
     family: { people: 'Oameni', instruments: 'Unelte', places: 'Locuri', actions: 'Acțiuni', qualities: 'Calități', conditions: 'Stări' },
     noFamily: 'Fără un sens unic: cuvintele cu acest tipar nu au unul comun.',
     empty: 'Încă nu există pe site cuvinte cu acest tipar.',
-    words: (n) => `${number(n)} ${wordsWord(n)}`,
+    words: (n) => `${number(n)} ${agree(n, { one: 'cuvânt', few: 'cuvinte', other: 'de cuvinte' })}`,
     masculineOt: (n, m) => `Substantive masculine de aici care au la plural terminația ־וֹת: ${number(n)} din ${number(m)}.`,
     pluralsHeading: 'Substantive masculine cu terminația ־וֹת',
     plurals: 'Unele substantive masculine primesc la plural terminația ־וֹת (חַלּוֹן, חַלּוֹנוֹת). Ține de forma cuvântului, ca o tendință cu multe excepții: o vocală o sau u aproape de sfârșit și unele tipare. Nu ține de sens.',

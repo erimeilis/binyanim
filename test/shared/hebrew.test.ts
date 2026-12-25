@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   baseLetter,
   graphemes,
-  isHebrew,
   parseRootKey,
   plain,
   rootKey,
@@ -11,7 +10,7 @@ import {
   skeleton,
   stripMarks,
   withFinalLetters,
-} from '../../src/shared/hebrew';
+} from '@/src/shared/hebrew';
 
 const nfc = (s: string) => s.normalize('NFC');
 
@@ -90,10 +89,5 @@ describe('hebrew helpers', () => {
   it('keeps four-radical roots and maps final letters in rootPlain', () => {
     expect(rootKey('ת־ר־ג־ם')).toBe('תרגם');
     expect(rootPlain('ת־ר־ג־ם')).toBe('תרגמ');
-  });
-
-  it('detects Hebrew', () => {
-    expect(isHebrew('speak')).toBe(false);
-    expect(isHebrew('דבר')).toBe(true);
   });
 });

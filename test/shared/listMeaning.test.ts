@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { listMeaning } from '../../src/shared/listMeaning';
+import { listMeaning } from '@/src/shared/listMeaning';
 
 describe('listMeaning', () => {
   it.each([

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import app from '../src/worker/index';
+import app from '@/src/worker/index';
 
 it('health', async () => {
   const res = await app.request('/api/health', {}, { DB: {} as any, ASSETS: {} as any });

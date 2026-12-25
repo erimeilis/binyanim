@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { splitLang, withLang, type Lang } from '../shared/lang';
+import { isOtherLang, splitLang, withLang, type Lang } from '@/src/shared/lang';
 import { storedLang, storeLang } from './langChoice';
-import { dropReveal } from './reveal';
-import { parseRoute, type Route } from '../shared/route';
+import { hrefFor, parseRoute, type Route } from '@/src/shared/route';
 
-export { parseRoute, type Route };
+export { hrefFor, parseRoute, type Route };
 
-/** How navigate changes history: `replace` swaps the current entry; `scroll: false` keeps the scroll position; `lang` opens the page in another language. */
+/** How navigate changes history: `replace` swaps the current entry; `scroll: false` keeps the scroll position; `lang` opens the page in another language; `reveal` asks the root page to bring the match into view. */
 export interface NavigateOptions {
   replace?: boolean;
   scroll?: boolean;
   lang?: Lang;
+  reveal?: boolean;
 }
 export type Navigate = (r: Route, opts?: NavigateOptions) => void;
 
@@ -44,38 +44,12 @@ export function pageKey(route: Route): string {
   return hrefFor(route);
 }
 
-/** The address of a page in a language. */
-export const hrefFor = (route: Route, lang: Lang = 'en'): string => withLang(lang, plainHref(route));
-
-function plainHref(route: Route): string {
-  switch (route.name) {
-    case 'home':
-      return '/';
-    case 'roots':
-      return route.letter ? `/roots/${encodeURIComponent(route.letter)}` : '/roots';
-    case 'search':
-      return `/search?q=${encodeURIComponent(route.q)}`;
-    case 'mishkalim':
-      return '/mishkalim';
-    case 'mishkal':
-      return `/mishkalim/${encodeURIComponent(route.id)}`;
-    case 'root': {
-      const base = `/r/${encodeURIComponent(route.key)}`;
-      if (!route.binyan || !route.slug) return base;
-      const verb = `${base}/${route.binyan}/${encodeURIComponent(route.slug)}`;
-      return route.form ? `${verb}?form=${encodeURIComponent(route.form)}` : verb;
-    }
-    case 'notFound':
-      return '/';
-  }
-}
-
 /**
  * Where a page load of the English home page goes instead: to the remembered language's home, or null to stay.
  * Every other address keeps the language it names.
  */
 export function startHref(pathname: string, search: string, stored: string | null): string | null {
-  return pathname === '/' && (stored === 'uk' || stored === 'ro') ? withLang(stored, '/' + search) : null;
+  return pathname === '/' && isOtherLang(stored) ? withLang(stored, '/' + search) : null;
 }
 
 /** Apply `startHref` to the page being loaded; called once, before the first render. */
@@ -99,16 +73,23 @@ const currentLang = (): Lang => splitLang(window.location.pathname).lang;
 const current = (): Route => parseRoute(window.location.pathname, window.location.search);
 const currentPath = (): string => window.location.pathname + window.location.search;
 
+/**
+ * A search asks the root page to bring its match into view: the opened form, or the verb when no form matched. Each
+ * navigation that asks makes a new one; any later one (a tap, Back, a language switch) ends it.
+ */
+export type Reveal = Readonly<Record<never, never>>;
+
 export interface Routing {
   route: Route;
   lang: Lang;
+  reveal: Reveal | null;
   navigate: Navigate;
   /** Show the same page in another language: same history entry, query, fragment and scroll position. */
   switchLang: (lang: Lang) => void;
 }
 
 export function useRoute(): Routing {
-  const [{ route, lang }, setShown] = useState<{ route: Route; lang: Lang }>(() => ({ route: current(), lang: currentLang() }));
+  const [{ route, lang, reveal }, setShown] = useState<Pick<Routing, 'route' | 'lang' | 'reveal'>>(() => ({ route: current(), lang: currentLang(), reveal: null }));
   // Path + query of the page on screen, to tell a fragment-only popstate from a page change.
   const shown = useRef(currentPath());
   useEffect(() => {
@@ -117,18 +98,16 @@ export function useRoute(): Routing {
     if (canonical !== null) window.history.replaceState(null, '', canonical + window.location.hash);
     shown.current = currentPath();
     const onPop = () => {
-      dropReveal();
       const scroll = popScrollsToTop(shown.current, window.location.pathname, window.location.search);
       shown.current = currentPath();
       if (!scroll) return;
-      setShown({ route: current(), lang: currentLang() });
+      setShown({ route: current(), lang: currentLang(), reveal: null });
       window.scrollTo(0, 0);
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
   const navigate = useCallback<Navigate>((r, opts = {}) => {
-    dropReveal();
     // The address bar names the language on screen, so a navigation started before a switch still lands in the new one.
     const to = opts.lang ?? currentLang();
     const href = hrefFor(r, to);
@@ -136,7 +115,7 @@ export function useRoute(): Routing {
     if (same || opts.replace) window.history.replaceState(null, '', href);
     else window.history.pushState(null, '', href);
     shown.current = currentPath();
-    setShown({ route: r, lang: to });
+    setShown({ route: r, lang: to, reveal: opts.reveal ? {} : null });
     if (opts.scroll !== false) window.scrollTo(0, 0);
   }, []);
   const switchLang = useCallback((to: Lang) => {
@@ -144,7 +123,7 @@ export function useRoute(): Routing {
     const { pathname, search, hash } = window.location;
     window.history.replaceState(null, '', switchPath(pathname, to) + search + hash);
     shown.current = currentPath();
-    setShown({ route: current(), lang: to });
+    setShown({ route: current(), lang: to, reveal: null });
   }, []);
-  return { route, lang, navigate, switchLang };
+  return { route, lang, reveal, navigate, switchLang };
 }

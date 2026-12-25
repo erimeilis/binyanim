@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs';
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
-import { buildRows, withoutGrammarLabels, type PealimEntry } from '../../scripts/sync/build-rows';
-import { ACTIVE_TRANSLATIONS } from '../../content/active-translations';
-import { PASSIVE_TRANSLATIONS } from '../../content/passive-translations';
-import { breakDown } from '../../src/breakdown/breakdown';
-import { parsePealimPage, withRadicals } from '../../scripts/sync/pealim-page';
-import { rootKey, rootRadicals } from '../../src/shared/hebrew';
-import { d1 } from '../helpers/d1';
-import { migrate } from '../helpers/migrate';
+import { buildRows, withoutGrammarLabels, type PealimEntry } from '@/scripts/sync/build-rows';
+import { ACTIVE_TRANSLATIONS } from '@/content/active-translations';
+import { PASSIVE_TRANSLATIONS } from '@/content/passive-translations';
+import { breakDown } from '@/src/breakdown/breakdown';
+import { parsePealimPage, withRadicals } from '@/scripts/sync/pealim-page';
+import { rootKey, rootRadicals } from '@/src/shared/hebrew';
+import { d1 } from '@/test/helpers/d1';
+import { migrate } from '@/test/helpers/migrate';
 
 const entries: PealimEntry[] = JSON.parse(readFileSync('test/fixtures/entries.json', 'utf8'));
 const pages = new Map(entries.map((e) => [e.slug, parsePealimPage(readFileSync(`test/fixtures/${e.slug}.html`, 'utf8'))]));
@@ -197,14 +197,14 @@ describe('buildRows', () => {
   });
 
   it('skips a stored label that disagrees with the page', () => {
-    const bad = entries.map((e) => (e.slug === '2-ledaber' ? { ...e, data: { ...e.data, voices: { ...e.data.voices, active: { ...e.data.voices.active, binyan: "Hif'il" } } } } : e));
+    const bad = entries.map((e) => (e.slug === '2-ledaber' ? { ...e, data: { ...e.data, voices: { ...e.data.voices, active: { ...e.data.voices!.active, binyan: "Hif'il" } } } } : e));
     const res = buildRows(bad, pages);
     expect(res.skipped).toEqual([{ slug: '2-ledaber', reason: 'label mismatch: stored hifil, page piel' }]);
   });
 
   it('skips only an unexpected passive voice', () => {
     const src = entries.find((e) => e.slug === '1-lichtov')!;
-    const synthetic = { ...src, data: { ...src.data, voices: { ...src.data.voices, passive: entries.find((e) => e.slug === '2-ledaber')!.data.voices.passive } } };
+    const synthetic = { ...src, data: { ...src.data, voices: { ...src.data.voices, passive: entries.find((e) => e.slug === '2-ledaber')!.data.voices!.passive } } };
     const res = buildRows([synthetic], pages);
     expect(res.verbs.map((v) => v.ref)).toEqual(['1-lichtov:active']);
     expect(res.skipped).toEqual([{ slug: '1-lichtov', reason: 'unexpected passive under paal' }]);
@@ -311,11 +311,11 @@ describe('buildRows', () => {
 });
 
 describe('schema', () => {
-  it('creates the seven indexes', () => {
+  it('creates the eight indexes', () => {
     const db = new Database(':memory:');
     migrate(db);
     const names = (db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND name LIKE 'idx_%'").all() as { name: string }[]).map((x) => x.name).sort();
-    expect(names).toEqual(['idx_forms_everyday', 'idx_forms_plain', 'idx_roots_letter', 'idx_roots_plain', 'idx_verbs_lemma', 'idx_verbs_root', 'idx_words_root']);
+    expect(names).toEqual(['idx_forms_everyday', 'idx_forms_plain', 'idx_roots_letter', 'idx_roots_plain', 'idx_verbs_lemma', 'idx_verbs_root', 'idx_words_lemma', 'idx_words_root']);
   });
 
   it('d1 adapter batches in a transaction', async () => {

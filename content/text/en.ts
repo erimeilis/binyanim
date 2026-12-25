@@ -1,15 +1,14 @@
-import type { Binyan } from '../../src/shared/types';
-import { BINYANIM } from '../binyanim';
-import { PERSON } from '../endings';
-import { PART_OF_SPEECH } from '../mishkalim';
-import { changeSentence, HITPAEL_RULE } from '../rules';
+import { BINYANIM } from '@/content/binyanim';
+import { PERSON } from '@/content/endings';
+import { CHANGE_SENTENCE, HITPAEL_RULE } from '@/content/rules';
+import { counting } from './count';
 import type { Text } from './types';
 
-const number = (n: number): string => n.toLocaleString('en');
-const rootsWord = (n: number): string => (n === 1 ? 'root' : 'roots');
+const { number, agree } = counting('en');
+const rootsWord = (n: number): string => agree(n, { one: 'root', other: 'roots' });
 
 /** English. The teaching text comes from the content files the breakdown engine and the sync share. */
-export const en: Text = {
+export const EN: Text = {
   title: {
     home: 'Binyanimator — home',
     roots: 'Binyanimator — roots',
@@ -30,10 +29,10 @@ export const en: Text = {
     site: 'Site search',
     close: 'Close search',
     clear: 'Clear search',
-    placeholder: 'Search a verb form, root or meaning',
+    placeholder: 'Search a word, root or meaning',
     searching: 'Searching…',
     failed: 'Search failed — try again.',
-    intro: 'Search a verb form, a root or a meaning, in Hebrew or English.',
+    intro: 'Search a verb in any form, another word, a root or a meaning, in Hebrew or English.',
     resultsFor: 'Results for',
     quotes: ['“', '”'],
     none: 'No results',
@@ -58,7 +57,7 @@ export const en: Text = {
     productiveMeans: (min) => `(in ${min} or more of the 7 binyanim)`,
     badge: (count, productive) => `in ${count} of the 7 binyanim${productive ? ', productive' : ''}`,
   },
-  count: { number, rootsWord, roots: (n) => `${number(n)} ${rootsWord(n)}` },
+  count: { number, rootsWord },
   root: {
     missing: {
       heading: 'Root not found',
@@ -82,9 +81,13 @@ export const en: Text = {
     changes: 'root letter changes',
   },
   words: {
+    verbs: 'Verbs',
     heading: 'Words with this root',
     other: 'Other words',
-    pos: Object.fromEntries(PART_OF_SPEECH.map((p) => [p.pos, p.title])) as Text['words']['pos'],
+    pos: {
+      noun: 'Nouns', adjective: 'Adjectives', adverb: 'Adverbs', preposition: 'Prepositions', pronoun: 'Pronouns', conjunction: 'Conjunctions',
+      'cardinal numeral': 'Numerals', 'ordinal numeral': 'Ordinal numerals', interjection: 'Interjections',
+    },
     gender: { masculine: 'masculine', feminine: 'feminine' },
     pattern: (pattern) => `${pattern} pattern`,
     actionNouns: (binyan) => `${binyan} action nouns`,
@@ -106,7 +109,7 @@ export const en: Text = {
     family: { people: 'People', instruments: 'Instruments', places: 'Places', actions: 'Actions', qualities: 'Qualities', conditions: 'Conditions' },
     noFamily: 'No single meaning: the words of this pattern do not share one.',
     empty: 'No words of this pattern on this site yet.',
-    words: (n) => `${number(n)} ${n === 1 ? 'word' : 'words'}`,
+    words: (n) => `${number(n)} ${agree(n, { one: 'word', other: 'words' })}`,
     masculineOt: (n, m) => `${number(n)} of ${number(m)} masculine nouns here take the plural ending ־וֹת.`,
     pluralsHeading: 'Masculine nouns with the ending ־וֹת',
     plurals: 'Some masculine nouns take the plural ending ־וֹת (חַלּוֹן, חַלּוֹנוֹת). It goes with the form of the word, as a tendency with many exceptions: an o or u vowel near the end, and some patterns. It does not go with meaning.',
@@ -165,15 +168,9 @@ export const en: Text = {
       suffix: () => 'ending',
     },
   },
-  change: {
-    dropped: (k) => changeSentence('dropped', k),
-    'vowel-letter': (k) => changeSentence('vowel-letter', k),
-    assimilated: (k) => changeSentence('assimilated', k),
-    metathesis: (k) => changeSentence('metathesis', k),
-    doubled: (k) => changeSentence('doubled', k),
-  },
+  change: CHANGE_SENTENCE,
   hitpael: HITPAEL_RULE,
-  binyan: Object.fromEntries(BINYANIM.map((b) => [b.id, { name: b.name, sense: b.sense }])) as Record<Binyan, { name: string; sense: string }>,
+  binyan: Object.fromEntries(BINYANIM.map((b) => [b.id, { name: b.name, sense: b.sense }])) as Text['binyan'],
   meaning: {
     passiveOf: (lemma, meaning) => `passive of ${lemma}${meaning ? ` (${meaning})` : ''}`,
     rarelyUsed: (lemma, meaning) => `rarely used; the passive of ${lemma}${meaning ? ` — ${meaning}` : ''}`,

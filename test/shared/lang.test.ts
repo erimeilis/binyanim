@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseLang, splitLang, withLang } from '../../src/shared/lang';
+import { parseLang, splitLang, withLang } from '@/src/shared/lang';
 
 describe('language of an address', () => {
   it('splits the prefix off, and only an exact uk or ro segment is one', () => {

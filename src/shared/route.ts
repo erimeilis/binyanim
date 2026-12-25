@@ -1,23 +1,30 @@
-import { SLOTS } from '../../content/endings';
-import { shapeById } from '../../content/shapes';
+import { SLOTS } from '@/content/endings';
+import { shapeById } from '@/content/shapes';
 import { LETTERS, parseRootKey } from './hebrew';
-import { splitLang } from './lang';
-import type { Binyan, FormSlot } from './types';
+import { splitLang, withLang, type Lang } from './lang';
+import { BINYAN_IDS, type Binyan, type FormSlot, type VerbHit } from './types';
 
+export interface RootRoute { name: 'root'; key: string; binyan: Binyan | null; slug: string | null; form: FormSlot | null }
 export type Route =
   | { name: 'home' }
   | { name: 'roots'; letter: string | null }
   | { name: 'search'; q: string }
   | { name: 'mishkalim' }
   | { name: 'mishkal'; id: string }
-  | { name: 'root'; key: string; binyan: Binyan | null; slug: string | null; form: FormSlot | null }
+  | RootRoute
   | { name: 'notFound' };
 
-const BINYAN_IDS: readonly string[] = ['paal', 'nifal', 'piel', 'pual', 'hifil', 'hufal', 'hitpael'];
+const NOT_FOUND: Route = { name: 'notFound' };
 
-function decode(part: string): string | null {
+/** A root's own page, with no verb open on it. */
+export const rootRoute = (key: string): RootRoute => ({ name: 'root', key, binyan: null, slug: null, form: null });
+/** Where a found verb leads: its root's page with it open, and the form that matched. */
+export const hitRoute = (hit: VerbHit): RootRoute => ({ name: 'root', key: hit.key, binyan: hit.binyan, slug: hit.slug, form: hit.matched.slot ?? null });
+
+/** The parts of a path between its slashes, decoded; null when one is not valid percent-encoding. */
+function segments(path: string): string[] | null {
   try {
-    return decodeURIComponent(part);
+    return path.split('/').filter((part) => part !== '').map(decodeURIComponent);
   } catch {
     return null;
   }
@@ -28,31 +35,64 @@ function decode(part: string): string | null {
  * not change the route.
  */
 export function parseRoute(pathname: string, search: string): Route {
-  const parts = splitLang(pathname).path.split('/').filter((p) => p !== '');
-  const dec = parts.map(decode);
-  if (dec.some((p) => p === null)) return { name: 'notFound' };
-  const seg = dec as string[];
-  if (seg.length === 0) return { name: 'home' };
-  if (seg[0] === 'roots' && seg.length <= 2) {
-    if (seg.length === 2 && !LETTERS.includes(seg[1])) return { name: 'notFound' };
-    return { name: 'roots', letter: seg[1] ?? null };
+  const parts = segments(splitLang(pathname).path);
+  if (parts === null) return NOT_FOUND;
+  if (parts.length === 0) return { name: 'home' };
+  const [page, ...rest] = parts;
+  const [id = ''] = rest;
+  const query = new URLSearchParams(search);
+  switch (`${page}/${rest.length}`) {
+    case 'roots/0':
+      return { name: 'roots', letter: null };
+    case 'roots/1':
+      return LETTERS.includes(id) ? { name: 'roots', letter: id } : NOT_FOUND;
+    case 'search/0':
+      return { name: 'search', q: query.get('q') ?? '' };
+    case 'mishkalim/0':
+      return { name: 'mishkalim' };
+    case 'mishkalim/1':
+      // A shape's address is its id as written, so one shape has one address.
+      return shapeById(id) ? { name: 'mishkal', id } : NOT_FOUND;
+    case 'r/1':
+    case 'r/3':
+      return parseRootRoute(rest, query.get('form'));
+    default:
+      return NOT_FOUND;
   }
-  if (seg[0] === 'search' && seg.length === 1) {
-    return { name: 'search', q: new URLSearchParams(search).get('q') ?? '' };
-  }
-  if (seg[0] === 'mishkalim' && seg.length === 1) return { name: 'mishkalim' };
-  // A shape's address is its id as written, so one shape has one address.
-  if (seg[0] === 'mishkalim' && seg.length === 2 && shapeById(seg[1])) return { name: 'mishkal', id: seg[1] };
-  if (seg[0] === 'r' && (seg.length === 2 || seg.length === 4)) {
-    // `ד־ב־ר`, pointed and non-NFC spellings give `דבר`; any other character is not a root.
-    const key = parseRootKey(seg[1]);
-    if (key === null) return { name: 'notFound' };
-    if (seg.length === 2) return { name: 'root', key, binyan: null, slug: null, form: null };
-    if (BINYAN_IDS.includes(seg[2])) {
-      const form = new URLSearchParams(search).get('form');
-      const slot = SLOTS.find((s) => s === form) ?? null;
-      return { name: 'root', key, binyan: seg[2] as Binyan, slug: seg[3], form: slot };
+}
+
+/** `/r/<root>` or `/r/<root>/<binyan>/<verb>?form=<slot>`, from the parts after `r`. */
+function parseRootRoute([root = '', binyan, slug = '']: string[], form: string | null): Route {
+  // `ד־ב־ר`, pointed and non-NFC spellings give `דבר`; any other character is not a root.
+  const key = parseRootKey(root);
+  if (key === null) return NOT_FOUND;
+  if (binyan === undefined) return rootRoute(key);
+  const known = BINYAN_IDS.find((b) => b === binyan);
+  return known ? { name: 'root', key, binyan: known, slug, form: SLOTS.find((s) => s === form) ?? null } : NOT_FOUND;
+}
+
+/** The address of a page in a language. */
+export const hrefFor = (route: Route, lang: Lang = 'en'): string => withLang(lang, plainHref(route));
+
+function plainHref(route: Route): string {
+  switch (route.name) {
+    case 'home':
+      return '/';
+    case 'roots':
+      return route.letter ? `/roots/${encodeURIComponent(route.letter)}` : '/roots';
+    case 'search':
+      return `/search?q=${encodeURIComponent(route.q)}`;
+    case 'mishkalim':
+      return '/mishkalim';
+    case 'mishkal':
+      return `/mishkalim/${encodeURIComponent(route.id)}`;
+    case 'root': {
+      const base = `/r/${encodeURIComponent(route.key)}`;
+      if (!route.binyan || !route.slug) return base;
+      const verb = `${base}/${route.binyan}/${encodeURIComponent(route.slug)}`;
+      return route.form ? `${verb}?form=${encodeURIComponent(route.form)}` : verb;
     }
+    case 'notFound':
+      return '/';
   }
-  return { name: 'notFound' };
 }

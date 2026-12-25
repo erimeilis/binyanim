@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { binyanFromLabel, parsePealimPage } from '../../scripts/sync/pealim-page';
+import { binyanFromLabel, parsePealimPage } from '@/scripts/sync/pealim-page';
 
 const p = (s: string) => parsePealimPage(readFileSync(`test/fixtures/${s}.html`, 'utf8'));
 

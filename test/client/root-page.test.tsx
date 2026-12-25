@@ -2,30 +2,34 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { renderToString } from 'react-dom/server';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { BINYANIM } from '../../content/binyanim';
-import { SLOT_LABEL, SLOTS } from '../../content/endings';
-import { HITPAEL_RULE } from '../../content/rules';
-import { breakDown } from '../../src/breakdown/breakdown';
-import BreakdownView from '../../src/client/components/BreakdownView';
-import HebrewInText from '../../src/client/components/HebrewInText';
-import Menorah, { Pattern } from '../../src/client/components/Menorah';
-import { parseSlotPerson } from '../../src/client/components/PersonIcon';
-import RootNotes from '../../src/client/components/RootNotes';
-import RootWords, { groupWords, toneOf } from '../../src/client/components/RootWords';
-import { THEME_COLOR } from '../../src/client/theme';
-import { shownHits } from '../../src/client/pages/SearchResults';
-import { autoRoute, searchOnScreen } from '../../src/client/components/SearchBox';
-import VerbForms, { sentences, tabFollowing, TWO_COLUMNS } from '../../src/client/components/VerbForms';
-import { zoneOf } from '../../src/client/components/menorahLayout';
-import { slotPattern } from '../../src/client/patternSlots';
-import { RADICAL_TEXT } from '../../src/client/radicalColors';
-import RootPage, { RootNotFound } from '../../src/client/pages/RootPage';
-import type { Route } from '../../src/client/router';
-import type { FormView, RootView, SearchHit, WordView } from '../../src/shared/types';
-import { fixtureRoot } from '../helpers/rootFixture';
-import { PASSIVE_TRANSLATIONS } from '../../content/passive-translations';
-import { verbMeaning } from '../../src/shared/verbMeaning';
-import { listMeaning } from '../../src/shared/listMeaning';
+import { BINYANIM } from '@/content/binyanim';
+import { SLOTS } from '@/content/endings';
+import { slotLabel, TEXT } from '@/content/text';
+import { HITPAEL_RULE } from '@/content/rules';
+import { breakDown } from '@/src/breakdown/breakdown';
+import BreakdownView from '@/src/client/components/verb/BreakdownView';
+import HebrewInText from '@/src/client/components/common/HebrewInText';
+import Menorah, { Pattern } from '@/src/client/components/diagrams/Menorah';
+import { parseSlotPerson } from '@/src/client/components/common/PersonIcon';
+import RootNotes from '@/src/client/components/root/RootNotes';
+import RootWords, { groupWords } from '@/src/client/components/root/RootWords';
+import { THEME_COLOR } from '@/src/client/theme';
+import { answerFor } from '@/src/client/useLoaded';
+import { autoRoute, searchOnScreen } from '@/src/client/components/common/SearchBox';
+import { toneOf } from '@/src/client/components/root/WordPanel';
+import { Hits } from '@/src/client/pages/SearchResults';
+import VerbForms, { tabFollowing, TWO_COLUMNS } from '@/src/client/components/verb/VerbForms';
+import { sentences } from '@/src/client/components/verb/VerbHead';
+import { zoneOf } from '@/src/client/components/diagrams/menorahLayout';
+import { slotPattern } from '@/src/client/patternSlots';
+import { RADICAL_TEXT } from '@/src/client/radicalColors';
+import RootPage, { RootNotFound } from '@/src/client/pages/RootPage';
+import type { Route } from '@/src/client/router';
+import type { FormView, RootView, SearchHit, VerbHit, WordHit, WordView } from '@/src/shared/types';
+import { fixtureRoot } from '@/test/helpers/rootFixture';
+import { PASSIVE_TRANSLATIONS } from '@/content/passive-translations';
+import { verbMeaning } from '@/src/shared/verbMeaning';
+import { listMeaning } from '@/src/shared/listMeaning';
 
 /** Text as React escapes it in markup. */
 const esc = (s: string): string =>
@@ -157,7 +161,7 @@ describe('Menorah', () => {
     expect(renderToString(<Menorah root={dvr} selected={null} />)).not.toContain('data-lit="true"');
   });
   it('no element in src/client underlines Hebrew-bearing links', () => {
-    for (const f of ['pages/RootsBrowser.tsx', 'pages/SearchResults.tsx', 'components/BreakdownView.tsx', 'components/Menorah.tsx']) {
+    for (const f of ['pages/RootsBrowser.tsx', 'pages/SearchResults.tsx', 'components/verb/BreakdownView.tsx', 'components/diagrams/Menorah.tsx']) {
       const src = readFileSync(`src/client/${f}`, 'utf8');
       expect(src, f).not.toMatch(/className="underline|underline decoration-(stone|dotted)|decoration-dotted/);
     }
@@ -296,7 +300,7 @@ describe('VerbForms', () => {
     // Singular first, then plural: the two columns of a wide screen.
     const inPast = SLOTS.filter((slot) => slot.startsWith('past.') && piel.forms.some((f) => f.slot === slot));
     const expectedSlots = [...inPast.filter((s) => !s.endsWith('p')), ...inPast.filter((s) => s.endsWith('p'))];
-    expect(rows).toEqual(expectedSlots.map((slot) => SLOT_LABEL[slot].split(' · ')[1]));
+    expect(rows).toEqual(expectedSlots.map((slot) => slotLabel(TEXT.en, slot).split(' · ')[1]));
     expect(rows).toContain('I');
     expect(html.replace(/<[^>]+>/g, '')).toContain(he('דִּבַּרְתִּי'));
     expect(html).toContain(`<span class="${RADICAL_TEXT[1]}" data-radical="1" title="root letter 1">${he('דִּ')}</span>`);
@@ -396,7 +400,7 @@ describe('BreakdownView explains irregular roots', () => {
     const html = renderToString(<BreakdownView form={form(() => shms, 'past.1s')} binyan="hitpael" slot="past.1s" notes={shms.notes} />);
     expect(html.replace(/<[^>]+>/g, '')).toContain(HITPAEL_RULE.metathesis.replaceAll("'", '&#x27;'));
     // each Hebrew run is isolated so "ס, ש, צ or ז" is not reversed
-    expect(html).toContain('<span dir="rtl" lang="he">ס</span>, <span dir="rtl" lang="he">ש</span>');
+    expect(html).toMatch(/<bdi dir="rtl" lang="he"[^>]*>ס<\/bdi>, <bdi dir="rtl" lang="he"[^>]*>ש<\/bdi>/);
     expect(html).not.toContain('href="#note-');
   });
   it('a radical written twice (polel), and a geminate radical merged into the next one', () => {
@@ -523,13 +527,17 @@ describe('SearchBox auto-navigation', () => {
   });
   it('keeps results through a language switch, but not "nothing found" or another query', () => {
     const hits = [hit('דבר')];
-    expect(shownHits({ q: 'a', lang: 'en', hits }, 'a', 'uk')).toBe(hits);
-    expect(shownHits({ q: 'a', lang: 'en', hits: [] }, 'a', 'uk')).toBeNull();
-    expect(shownHits({ q: 'a', lang: 'uk', hits: [] }, 'a', 'uk')).toEqual([]);
-    expect(shownHits({ q: 'a', lang: 'en', hits }, 'b', 'en')).toBeNull();
-    expect(shownHits(null, 'a', 'en')).toBeNull();
+    expect(answerFor({ item: 'a', lang: 'en', data: hits }, 'a', 'uk')?.data).toBe(hits);
+    expect(answerFor({ item: 'a', lang: 'en', data: [] }, 'a', 'uk')).toBeNull();
+    expect(answerFor({ item: 'a', lang: 'uk', data: [] }, 'a', 'uk')?.data).toEqual([]);
+    expect(answerFor({ item: 'a', lang: 'en', data: hits }, 'b', 'en')).toBeNull();
+    expect(answerFor(null, 'a', 'en')).toBeNull();
+    // A root or pattern the site does not know, and a page that asks for nothing.
+    expect(answerFor({ item: 'a', lang: 'en', data: null }, 'a', 'uk')).toBeNull();
+    expect(answerFor({ item: 'a', lang: 'en', data: null }, 'a', 'en')?.data).toBeNull();
+    expect(answerFor({ item: 'a', lang: 'en', data: hits }, null, 'en')).toBeNull();
   });
-  const hit = (key: string, slot?: SearchHit['matched']['slot']): SearchHit => ({
+  const hit = (key: string, slot?: SearchHit['matched']['slot']): VerbHit => ({
     key,
     root: key,
     binyan: 'piel',
@@ -538,6 +546,34 @@ describe('SearchBox auto-navigation', () => {
     lemma: 'x',
     translation: null,
     matched: slot ? { kind: 'form', slot } : { kind: 'root' },
+  });
+  const word = (key: string, slug: string, pos: string | null): WordHit => ({
+    key, root: 'ד־ב־ר', slug, lemma: 'דִּיבּוּר', translation: 'speech', pos, gender: null, pattern: null, patternKey: null, sourceUrl: null, plural: null, matched: { kind: 'translation' },
+  });
+  it('shows what a search found in one panel of verbs, then one per part of speech', () => {
+    const verbs = (['nifal', 'paal', 'hitpael'] as const).map((binyan, verbId) => ({ ...hit('כתב'), binyan, verbId }));
+    const html = renderToString(<Hits hits={[...verbs, word('דבר', 'a', 'adjective'), word('דבר', 'n', 'noun'), word('דבר', 'x', null)]} />);
+    expect([...html.matchAll(/data-pos="(\w+)"/g)].map((m) => m[1])).toEqual(['verb', 'noun', 'adjective']);
+    expect(html.match(/<section/g)).toHaveLength(4); // the word of no known part of speech stands last
+    expect(html).toContain('--tone:var(--verb)');
+    expect(html.replaceAll('<!-- -->', '')).toContain('<h2>Verbs <span class="text-base">(3)</span></h2>');
+    expect(renderToString(<Hits hits={[word('דבר', 'n', 'noun')]} />)).not.toContain('data-pos="verb"');
+  });
+  it('shows a found verb as a card: handwriting, meaning, binyan and coloured root, linked to the matched form', () => {
+    const html = renderToString(<Hits hits={[{ ...hit('דבר', 'past.1s'), root: 'ד־ב־ר', lemma: 'לְדַבֵּר', translation: 'to speak, to talk' }]} />);
+    expect(html).toContain('<span class="hand block">לדבר</span>');
+    expect(html).toContain('<p>speak, talk</p>');
+    expect(html).toContain('data-radical="3"');
+    expect(html).toContain(`href="/r/${encodeURIComponent('דבר')}/piel/2-ledaber?form=past.1s"`);
+  });
+  it('opens the root of a verb and words that share it, but lists words alone', () => {
+    expect(autoRoute([hit('דבר'), word('דבר', 'n', 'noun')])).toMatchObject({ name: 'root', key: 'דבר', slug: '2-ledaber' });
+    expect(autoRoute([hit('כתב'), word('דבר', 'n', 'noun')])).toBeNull();
+    expect(autoRoute([word('דבר', 'n', 'noun')])).toBeNull();
+    // A word typed itself is shown beside a verb form spelled the same, but typing the root's letters opens the root.
+    const typed: WordHit = { ...word('דבר', 'n', 'noun'), matched: { kind: 'lemma' } };
+    expect(autoRoute([hit('דבר', 'past.1s'), typed])).toBeNull();
+    expect(autoRoute([hit('דבר', 'past.3ms'), hit('דבר'), typed])).toMatchObject({ name: 'root', key: 'דבר', form: 'past.3ms' });
   });
   it('goes to the one root with the matched form open', () => {
     expect(autoRoute([hit('דבר', 'past.1s')])).toEqual({ name: 'root', key: 'דבר', binyan: 'piel', slug: '2-ledaber', form: 'past.1s' });
@@ -589,7 +625,7 @@ describe.each(['light', 'dark'] as const)('colour tokens, %s theme', (theme) => 
   });
   it('each part of speech reads in its own colour, in grey, and in the root letters\' colours, on its wash', () => {
     const share = Number(CSS.match(theme === 'light' ? /:root \{[^}]*--wash: (\d)%/ : /:root\.dark \{[^}]*--wash: (\d)%/)![1]) / 100;
-    for (const tone of ['noun', 'adjective', 'adverb', 'preposition', 'conjunction', 'numeral', 'pronoun', 'interjection', 'other']) {
+    for (const tone of ['verb', 'noun', 'adjective', 'adverb', 'preposition', 'conjunction', 'numeral', 'pronoun', 'interjection', 'other']) {
       const wash = theme === 'light' && tone === 'adjective' ? token(theme, 'active') : mix(token(theme, tone), token(theme, 'page'), share);
       for (const fg of [tone, 'ink', 'muted', ...RADICALS]) expect(contrast(token(theme, fg), wash), `${fg} on ${tone}`).toBeGreaterThanOrEqual(4.5);
     }
@@ -624,12 +660,12 @@ it('the forms count as two columns exactly when the stylesheet sets two', () => 
 });
 
 describe('one style for every control', () => {
-  const FILES = ['App.tsx', ...readdirSync('src/client/components').map((c) => `components/${c}`), ...readdirSync('src/client/pages').map((c) => `pages/${c}`)];
+  const FILES = ['App.tsx', ...readdirSync('src/client/components', { recursive: true, encoding: 'utf8' }).filter((c) => /\.tsx?$/.test(c)).map((c) => `components/${c}`), ...readdirSync('src/client/pages').map((c) => `pages/${c}`)];
   it('no component draws a box, a corner or a focus ring of its own', () => {
     for (const f of FILES) {
       const src = readFileSync(`src/client/${f}`, 'utf8');
       // The flag's corners are part of the drawing.
-      if (f !== 'components/Flag.tsx') expect(src, f).not.toMatch(/\brounded-|\bshadow-|focus-visible:ring/);
+      if (f !== 'components/layout/Flag.tsx') expect(src, f).not.toMatch(/\brounded-|\bshadow-|focus-visible:ring/);
       expect(src, f).not.toMatch(/["'` ]border(?=["'` ])/);
     }
   });
@@ -702,9 +738,9 @@ describe('RootWords', () => {
   });
 
   it('tints each part of speech its own way, and unknown ones in grey', () => {
-    const parts = ['noun', 'adjective', 'adverb', 'preposition', 'pronoun', 'conjunction', 'cardinal numeral', 'interjection'];
+    const parts = ['noun', 'adjective', 'adverb', 'preposition', 'pronoun', 'conjunction', 'cardinal numeral', 'interjection'] as const;
     expect(new Set(parts.map((p) => toneOf(p))).size).toBe(parts.length);
-    expect(toneOf(null)).toEqual(toneOf('particle'));
+    expect(renderToString(<RootWords words={[word('p', 'particle')]} />)).toContain('--tone:var(--other)');
     const html = renderToString(<RootWords words={[word('n', 'noun'), word('a', 'adjective')]} />);
     expect(html).toContain('--tone:var(--noun)');
     expect(html).toContain('--tone:var(--adjective)');

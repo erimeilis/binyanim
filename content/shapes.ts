@@ -1,3 +1,5 @@
+import { found } from '@/src/shared/found';
+
 /**
  * The noun and adjective shapes (mishkalim) of the wheel: 14 inner ones from the investigation
  * (docs/Mishkalim-Investigation.pdf) and 44 outer ones, every other shape with 10 or more nouns, or 10 or more
@@ -21,12 +23,16 @@ export const FAMILIES: readonly { id: Family; hebrew: string }[] = [
   { id: 'conditions', hebrew: 'מצבים' },
 ];
 
+export const familyById = (id: Family): { id: Family; hebrew: string } => found(FAMILIES.find((f) => f.id === id), id);
+
+export type Ring = 'inner' | 'outer';
+
 export interface Shape {
   /** The address of the shape's page: Pealim's noun key, or the same spelling made from its adjective name. */
   id: string;
   /** The shape on the root ק־ט־ל, pointed. A shape whose words show two root letters has two. */
   template: string;
-  ring: 'inner' | 'outer';
+  ring: Ring;
   family: Family | null;
   /** Pealim pattern keys of the nouns in it. */
   nouns: readonly string[];
@@ -35,7 +41,6 @@ export interface Shape {
   source: string;
 }
 
-type Ring = Shape['ring'];
 const shape = (
   ring: Ring, family: Family | null, id: string, template: string, source: string,
   nouns: readonly string[] = [id], adjectives: readonly string[] = [],

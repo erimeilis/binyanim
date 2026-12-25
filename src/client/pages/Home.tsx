@@ -1,17 +1,15 @@
-import EndingsTable from '../components/EndingsTable';
-import Menorah from '../components/Menorah';
-import SearchBox from '../components/SearchBox';
-import { useEffect, type RefObject } from 'react';
-import { useText } from '../lang';
-import type { Lang } from '../../shared/lang';
-import type { Route } from '../router';
-import type { SearchHit } from '../../shared/types';
+import EndingsTable from '@/src/client/components/verb/EndingsTable';
+import Menorah from '@/src/client/components/diagrams/Menorah';
+import SearchBox, { type OnResults, type OnSearchDone } from '@/src/client/components/common/SearchBox';
+import type { RefObject } from 'react';
+import { useText } from '@/src/client/lang';
+import type { Navigate } from '@/src/client/router';
+import { usePageTitle } from '@/src/client/usePageTitle';
 
 export default function Home({ navigate, onResults, onDone, searchRef, searchKey, searchDraft }: {
-  navigate?: (r: Route) => void;
-  onResults?: (q: string, hits: SearchHit[], lang: Lang) => void;
-  /** For the search box: see SearchBox onDone. */
-  onDone?: (hadFocus: boolean, leftPage: boolean) => void;
+  navigate?: Navigate;
+  onResults?: OnResults;
+  onDone?: OnSearchDone;
   /** The phone search field's wrapper, for moving focus when the layout changes. */
   searchRef?: RefObject<HTMLDivElement | null>;
   /** A new key drops a search in flight, once this field is hidden. */
@@ -20,9 +18,7 @@ export default function Home({ navigate, onResults, onDone, searchRef, searchKey
   searchDraft?: string;
 }) {
   const text = useText();
-  useEffect(() => {
-    document.title = text.title.home;
-  }, [text]);
+  usePageTitle(text.title.home);
   return (
     // The menorah stands on the left of a wide screen; on a narrow one it comes between the intro and the endings.
     <div className="cols">

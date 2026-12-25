@@ -1,15 +1,11 @@
+import { counting } from './count';
 import type { Text } from './types';
 
-const rules = new Intl.PluralRules('uk');
-/** The form agreeing with a count: 1 корінь, 2 корені, 5 коренів. */
-const plural = (n: number, one: string, few: string, many: string): string => {
-  const form = rules.select(n);
-  return form === 'one' ? one : form === 'few' ? few : many;
-};
-const number = (n: number): string => n.toLocaleString('uk');
-const rootsWord = (n: number): string => plural(n, 'корінь', 'корені', 'коренів');
+const { number, agree } = counting('uk');
+/** 1 корінь, 2 корені, 5 коренів. */
+const rootsWord = (n: number): string => agree(n, { one: 'корінь', few: 'корені', other: 'коренів' });
 
-export const uk: Text = {
+export const UK: Text = {
   title: {
     home: 'Binyanimator — головна',
     roots: 'Binyanimator — корені',
@@ -30,10 +26,10 @@ export const uk: Text = {
     site: 'Пошук на сайті',
     close: 'Закрити пошук',
     clear: 'Очистити пошук',
-    placeholder: 'Форма дієслова, корінь або значення',
+    placeholder: 'Слово, корінь або значення',
     searching: 'Шукаємо…',
     failed: 'Не вдалося виконати пошук — спробуйте ще раз.',
-    intro: 'Шукайте форму дієслова, корінь або значення — івритом, українською чи англійською.',
+    intro: 'Шукайте дієслово в будь-якій формі, інше слово, корінь або значення — івритом, українською чи англійською.',
     resultsFor: 'Результати для',
     quotes: ['«', '»'],
     none: 'Нічого не знайдено',
@@ -54,11 +50,11 @@ export const uk: Text = {
     failed: 'Не вдалося завантажити корені — спробуйте ще раз.',
     none: 'Коренів на цю літеру немає.',
     startingWith: 'Корені на літеру',
-    productive: (n) => plural(n, 'продуктивний', 'продуктивні', 'продуктивних'),
+    productive: (n) => agree(n, { one: 'продуктивний', few: 'продуктивні', other: 'продуктивних' }),
     productiveMeans: (min) => `(щонайменше у ${min} із 7 біньянів)`,
     badge: (count, productive) => `у ${count} із 7 біньянів${productive ? ', продуктивний' : ''}`,
   },
-  count: { number, rootsWord, roots: (n) => `${number(n)} ${rootsWord(n)}` },
+  count: { number, rootsWord },
   root: {
     missing: {
       heading: 'Корінь не знайдено',
@@ -82,6 +78,7 @@ export const uk: Text = {
     changes: 'зміни в кореневих літерах',
   },
   words: {
+    verbs: 'Дієслова',
     heading: 'Слова з цим коренем',
     other: 'Інші слова',
     pos: {
@@ -116,7 +113,7 @@ export const uk: Text = {
     family: { people: 'Люди', instruments: 'Знаряддя', places: 'Місця', actions: 'Дії', qualities: 'Якості', conditions: 'Стани' },
     noFamily: 'Єдиного значення немає: слова цієї моделі не мають спільного.',
     empty: 'Слів цієї моделі на сайті поки немає.',
-    words: (n) => `${number(n)} ${plural(n, 'слово', 'слова', 'слів')}`,
+    words: (n) => `${number(n)} ${agree(n, { one: 'слово', few: 'слова', other: 'слів' })}`,
     masculineOt: (n, m) => `Іменників чоловічого роду, що мають у множині закінчення ־וֹת, тут ${number(n)} із ${number(m)}.`,
     pluralsHeading: 'Іменники чоловічого роду із закінченням ־וֹת',
     plurals: 'Деякі іменники чоловічого роду мають у множині закінчення ־וֹת (חַלּוֹן, חַלּוֹנוֹת). Це повʼязано з формою слова і є тенденцією з багатьма винятками: голосний о або у ближче до кінця слова та деякі моделі. Зі значенням це не повʼязано.',

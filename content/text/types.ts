@@ -1,14 +1,7 @@
-import type { Binyan, BreakdownPart, ChangeKind, Tense } from '../../src/shared/types';
-import type { Family } from '../shapes';
-
-/** A person slot's key: the part of a FormSlot after the dot. */
-export type PersonKey =
-  | 'ms' | 'fs' | 'mp' | 'fp'
-  | '1s' | '1p' | '2ms' | '2fs' | '2mp' | '2fp' | '3ms' | '3fs' | '3p' | '3mp' | '3fp';
-
-type Pos =
-  | 'noun' | 'adjective' | 'adverb' | 'preposition' | 'pronoun' | 'conjunction'
-  | 'cardinal numeral' | 'ordinal numeral' | 'interjection';
+import type { PersonKey } from '@/content/endings';
+import type { Pos } from '@/content/mishkalim';
+import type { Family } from '@/content/shapes';
+import type { Binyan, BreakdownPart, ChangeKind, Gender, HitpaelRule, Tense } from '@/src/shared/types';
 
 /** Every text of the site in one language, apart from the meanings of verbs and words (content/meanings). */
 export interface Text {
@@ -45,7 +38,6 @@ export interface Text {
     /** The noun alone, agreeing with the count: "roots". */
     rootsWord: (n: number) => string;
     /** "1,234 roots". */
-    roots: (n: number) => string;
   };
   root: {
     /** `link` opens the roots browser; it stands between `text` and `after`. */
@@ -58,13 +50,13 @@ export interface Text {
   menorah: { active: string; passive: string };
   verb: { formsOf: (lemma: string) => string; source: string; tapForm: string; changes: string };
   words: {
-    heading: string; other: string; pos: Record<Pos, string>;
-    gender: { masculine: string; feminine: string };
+    heading: string; verbs: string; other: string; pos: Record<Pos, string>;
+    gender: Record<Gender, string>;
     pattern: (pattern: string) => string; actionNouns: (binyan: string) => string;
     /** Before a noun's plural: "pl." */
     pluralShort: string;
     /** On a noun of this gender whose plural takes the other gender's usual ending. */
-    otherEnding: Record<'masculine' | 'feminine', string>;
+    otherEnding: Record<Gender, string>;
   };
   /** The wheel of noun patterns and a pattern's page. */
   mishkalim: {
@@ -94,7 +86,7 @@ export interface Text {
     part: Record<BreakdownPart['kind'] | 'vowelLetter', (k?: number) => string>;
   };
   change: Record<ChangeKind, (k: number) => string>;
-  hitpael: Record<'metathesis' | 'assimilated', string>;
+  hitpael: Record<HitpaelRule, string>;
   binyan: Record<Binyan, { name: string; sense: string }>;
   /** Meaning lines made from the active verb's. */
   meaning: {

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { Meaning } from '../../content/meanings/types';
-import { VERB_MEANINGS } from '../../content/meanings/verbs';
-import { WORD_MEANINGS } from '../../content/meanings/words';
-import { PASSIVE_TRANSLATIONS, UNUSED_PASSIVES } from '../../content/passive-translations';
+import type { Meaning } from '@/content/meanings/types';
+import { VERB_MEANINGS } from '@/content/meanings/verbs';
+import { WORD_MEANINGS } from '@/content/meanings/words';
+import { PASSIVE_TRANSLATIONS, UNUSED_PASSIVES } from '@/content/passive-translations';
 
 const verbs = Object.entries(VERB_MEANINGS);
 const all: [string, Meaning][] = [...verbs, ...Object.entries(WORD_MEANINGS)];

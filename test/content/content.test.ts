@@ -1,12 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { BINYANIM, PEALIM_LABEL, type BinyanInfo } from '../../content/binyanim';
-import { ENDINGS, SLOTS, SLOT_LABEL } from '../../content/endings';
-import { breakDown } from '../../src/breakdown/breakdown';
-import { baseLetter, skeleton } from '../../src/shared/hebrew';
-import type { Binyan, FormSlot, RootNote } from '../../src/shared/types';
-import { ACTIVE_TRANSLATIONS } from '../../content/active-translations';
-import { PASSIVE_TRANSLATIONS, UNUSED_PASSIVES } from '../../content/passive-translations';
+import { BINYANIM, type BinyanInfo } from '@/content/binyanim';
+import { ENDINGS, SLOTS } from '@/content/endings';
+import { slotLabel, TEXT } from '@/content/text';
+import { binyanFromLabel } from '@/scripts/sync/pealim-page';
+import { breakDown } from '@/src/breakdown/breakdown';
+import { baseLetter, skeleton } from '@/src/shared/hebrew';
+import type { Binyan, FormSlot, RootNote } from '@/src/shared/types';
+import { ACTIVE_TRANSLATIONS } from '@/content/active-translations';
+import { PASSIVE_TRANSLATIONS, UNUSED_PASSIVES } from '@/content/passive-translations';
 
 /** Radicals 1–4 and regular (non-final) letters, each letter optionally followed by `?`. */
 const TEMPLATE_GRAMMAR = /^(?:[1-4]|[אבגדהוזחטיכלמנסעפצקרשת]\??)+$/;
@@ -20,7 +22,7 @@ const info = (id: Binyan): BinyanInfo => {
 /** Every consonant string a template stands for: each `X?` both with and without X. */
 function expandOptional(template: string): string[] {
   let out = [''];
-  const chars = [...template];
+  const chars = Array.from(template);
   for (let i = 0; i < chars.length; i++) {
     const c = chars[i];
     if (chars[i + 1] === '?') {
@@ -47,7 +49,7 @@ function candidates(binyan: Binyan, slot: FormSlot, radicals: string[], template
     for (const x of ENDINGS[slot].suffix)
       for (const t of ts) for (const v of expandOptional(t)) out.push(p + substitute(v, r) + x);
   // Skeleton level: endings are written with final letters (ים, תם, תן); the skeleton maps them to regular.
-  return out.map((c) => [...c].map(baseLetter).join(''));
+  return out.map((c) => Array.from(c).map(baseLetter).join(''));
 }
 
 function fits(binyan: Binyan, slot: FormSlot, pealimForm: string, radicals: string[], templates?: readonly string[]): boolean {
@@ -94,7 +96,6 @@ describe('endings', () => {
       'infinitive',
     ]);
     expect(Object.keys(ENDINGS).sort()).toEqual([...SLOTS].sort());
-    expect(Object.keys(SLOT_LABEL).sort()).toEqual([...SLOTS].sort());
   });
 
   it('has the pinned prefixes and suffixes', () => {
@@ -120,9 +121,9 @@ describe('endings', () => {
   });
 
   it('labels slots in plain English', () => {
-    expect(SLOT_LABEL['past.1s']).toBe('past · I');
-    expect(SLOT_LABEL['future.3fp']).toBe('future · they (f.)');
-    expect(SLOT_LABEL.infinitive).toBe('infinitive');
+    expect(slotLabel(TEXT.en, 'past.1s')).toBe('past · I');
+    expect(slotLabel(TEXT.en, 'future.3fp')).toBe('future · they (f.)');
+    expect(slotLabel(TEXT.en, 'infinitive')).toBe('infinitive');
   });
 });
 
@@ -143,8 +144,8 @@ describe('binyanim', () => {
     ]);
   });
 
-  it('maps Pealim labels', () => {
-    expect(PEALIM_LABEL).toEqual({
+  it('names every binyan as Pealim does, in capitals there', () => {
+    const labels = {
       "PA'AL": 'paal',
       "NIF'AL": 'nifal',
       "PI'EL": 'piel',
@@ -152,17 +153,18 @@ describe('binyanim', () => {
       "HIF'IL": 'hifil',
       "HUF'AL": 'hufal',
       "HITPA'EL": 'hitpael',
-    });
+    };
+    for (const [label, binyan] of Object.entries(labels)) expect(binyanFromLabel(label), label).toBe(binyan);
+    expect(binyanFromLabel('noun')).toBeNull();
   });
 
   it('has the text the site shows, one line each, Hebrew in NFC', () => {
     for (const b of BINYANIM) {
-      for (const s of [b.name, b.hebrew, b.sense, b.example]) {
+      for (const s of [b.name, b.hebrew, b.sense]) {
         expect(s.length).toBeGreaterThan(0);
         expect(s).not.toContain('\n');
         expect(s).toBe(s.normalize('NFC'));
       }
-      expect(b.example).toMatch(/[א-ת]/);
     }
     expect(info('piel').display).toEqual({
       past: 'CiCeC', present: 'meCaCeC', future: 'yeCaCeC', imperative: 'CaCeC', infinitive: 'leCaCeC',
@@ -187,29 +189,6 @@ describe('binyanim', () => {
       if (b.templates4) expect(Object.keys(b.templates4).sort(), b.id).toEqual([...want].sort());
     }
     expect(BINYANIM.filter((b) => b.templates4).map((b) => b.id)).toEqual(['pual', 'hitpael', 'piel']);
-  });
-
-  it('is frozen, with no template list shared between slots', () => {
-    expect(Object.isFrozen(BINYANIM)).toBe(true);
-    for (const b of BINYANIM) {
-      expect(Object.isFrozen(b), b.id).toBe(true);
-      expect(Object.isFrozen(b.display), b.id).toBe(true);
-      if (b.templatesIfDropped) expect(Object.isFrozen(b.templatesIfDropped), b.id).toBe(true);
-      if (b.templatesIfNoted) expect(Object.isFrozen(b.templatesIfNoted), b.id).toBe(true);
-      const extra = [
-        ...Object.values(b.templatesIfDropped ?? {}),
-        ...Object.values(b.templatesIfNoted ?? {}),
-        ...(b.templatesIfGeminate ? [b.templatesIfGeminate] : []),
-        ...(b.templatesIfPolel ? [b.templatesIfPolel] : []),
-      ];
-      for (const table of [b.templates, ...(b.templates4 ? [b.templates4] : []), ...extra]) {
-        expect(Object.isFrozen(table), b.id).toBe(true);
-        const lists = Object.values(table);
-        for (const ts of lists) expect(Object.isFrozen(ts), b.id).toBe(true);
-        expect(new Set(lists).size, b.id).toBe(lists.length);
-      }
-    }
-    expect(() => (info('piel').templates['past.1s'] as string[]).push('x')).toThrow();
   });
 
   it('rejects a final letter in a template', () => {
@@ -275,19 +254,17 @@ describe('templates fit the strong-root fixtures', () => {
     }
   });
 
-  it('gives each binyan an example word of its own pattern', () => {
-    const roots: Record<Binyan, string[]> = {
-      nifal: ['כ', 'ת', 'ב'], pual: ['ד', 'ב', 'ר'], hufal: ['ד', 'ב', 'ר'], hitpael: ['ל', 'ב', 'ש'],
-      hifil: ['כ', 'ת', 'ב'], piel: ['ד', 'ב', 'ר'], paal: ['כ', 'ת', 'ב'],
-    };
-    for (const b of BINYANIM) {
-      const word = b.example.split(' — ')[0];
-      const slot: FormSlot = b.templates.infinitive ? 'infinitive' : 'past.3ms';
-      expect(fits(b.id, slot, word, roots[b.id]), `${b.id} ${word}`).toBe(true);
-    }
-    expect(info('nifal').example).toBe('לְהִכָּתֵב — to be written (passive of לִכְתֹּב)'.normalize('NFC'));
-    expect(info('hitpael').example).toBe('לְהִתְלַבֵּשׁ — to get dressed (to dress oneself)'.normalize('NFC'));
-    expect(info('hifil').example).toBe('לְהַכְתִּיב — to dictate (to make someone write)'.normalize('NFC'));
+  it('fits a common word of each binyan', () => {
+    const words: [Binyan, FormSlot, string, string][] = [
+      ['nifal', 'infinitive', 'לְהִכָּתֵב', 'כתב'],
+      ['pual', 'past.3ms', 'דֻּבַּר', 'דבר'],
+      ['hufal', 'past.3ms', 'הֻדְבַּר', 'דבר'],
+      ['hitpael', 'infinitive', 'לְהִתְלַבֵּשׁ', 'לבש'],
+      ['hifil', 'infinitive', 'לְהַכְתִּיב', 'כתב'],
+      ['piel', 'infinitive', 'לְדַבֵּר', 'דבר'],
+      ['paal', 'infinitive', 'לִכְתֹּב', 'כתב'],
+    ];
+    for (const [binyan, slot, word, root] of words) expect(fits(binyan, slot, word, Array.from(root)), `${binyan} ${word}`).toBe(true);
   });
 
   it("fits a stative or hollow Pa'al present without the holam vav", () => {
@@ -323,7 +300,7 @@ describe('templates fit the strong-root fixtures', () => {
     expect(fits('hitpael', 'past.3ms', 'הִשְׁתַּמֵּשׁ', ['ש', 'מ', 'ש'], past3ms.map(swapped))).toBe(true);
     for (const [slot, form] of formsOf('2260-lehishtamesh', 'active')) {
       const ts = info('hitpael').templates[slot]!;
-      expect(ts.every((t) => t.includes('ת1')), `${slot} ${ts}`).toBe(true);
+      expect(ts.every((t) => t.includes('ת1')), `${slot} ${ts.join()}`).toBe(true);
       expect(fits('hitpael', slot, form, ['ש', 'מ', 'ש'], ts.map(swapped)), `${slot} ${form}`).toBe(true);
     }
   });

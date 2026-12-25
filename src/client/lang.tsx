@@ -1,7 +1,7 @@
 import { createContext, useContext, type ReactNode } from 'react';
-import { TEXT, type Text } from '../../content/text';
-import type { Lang } from '../shared/lang';
-import type { Fallback } from '../shared/types';
+import { TEXT, type Text } from '@/content/text';
+import type { Lang } from '@/src/shared/lang';
+import type { Fallback } from '@/src/shared/types';
 
 const LangContext = createContext<Lang>('en');
 

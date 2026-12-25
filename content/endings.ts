@@ -1,4 +1,5 @@
-import type { FormSlot } from '../src/shared/types';
+import { found } from '@/src/shared/found';
+import type { FormSlot, Tense } from '@/src/shared/types';
 
 /**
  * The tense/person ending of a form: what comes before and after the binyan template.
@@ -20,6 +21,10 @@ export const SLOTS: FormSlot[] = [
   'imperative.2ms', 'imperative.2fs', 'imperative.2mp', 'imperative.2fp',
   'infinitive',
 ];
+
+const SLOT_ORDER = new Map<string, number>(SLOTS.map((slot, i) => [slot, i]));
+/** Sorts slots in display order; an unknown one goes last. */
+export const compareSlots = (x: FormSlot, y: FormSlot): number => (SLOT_ORDER.get(x) ?? SLOTS.length) - (SLOT_ORDER.get(y) ?? SLOTS.length);
 
 const a = (prefix: string | string[], suffix: string | string[]): Affix => ({
   prefix: Array.isArray(prefix) ? prefix : [prefix],
@@ -80,10 +85,13 @@ export const PERSON = {
   '3fp': 'they (f.)',
 } as const;
 
-/** 'past.1s' → 'past · I', 'future.3fp' → 'future · they (f.)', 'infinitive' → 'infinitive'. */
-export const SLOT_LABEL = Object.fromEntries(
-  SLOTS.map((slot) => {
-    const [tense, person] = slot.split('.');
-    return [slot, person ? `${tense} · ${PERSON[person as keyof typeof PERSON]}` : tense];
-  }),
-) as Record<FormSlot, string>;
+/** A person slot's key: the part of a slot after the dot. */
+export type PersonKey = keyof typeof PERSON;
+
+/** 'past.1s' → 'past', 'infinitive' → 'infinitive'. */
+export const tenseOf = (slot: FormSlot): Tense => slot.split('.')[0] as Tense;
+/** 'past.1s' → '1s'; the infinitive has none. */
+export const personOf = (slot: FormSlot): PersonKey | undefined => slot.split('.')[1] as PersonKey | undefined;
+
+/** The prefixes and suffixes of a slot. */
+export const endingOf = (slot: FormSlot): Affix => found(ENDINGS[slot], slot);

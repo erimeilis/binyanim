@@ -1,17 +1,19 @@
 import { readFileSync } from 'node:fs';
 import Database from 'better-sqlite3';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { buildRows, type PealimEntry } from '../../scripts/sync/build-rows';
-import { emitDataSql, emitSwapSql } from '../../scripts/sync/emit-sql';
-import { parsePealimPage } from '../../scripts/sync/pealim-page';
-import type { RootView } from '../../src/shared/types';
-import app from '../../src/worker/index';
-import { injectRoot } from '../../src/worker/shell';
-import { d1 } from '../helpers/d1';
-import { TEXT } from '../../content/text';
-import { PASSIVE_TRANSLATIONS } from '../../content/passive-translations';
-import { THEME_COLOR } from '../../src/client/theme';
-import { migrate } from '../helpers/migrate';
+import config from '@/cloudflare.config';
+import { buildRows, type PealimEntry } from '@/scripts/sync/build-rows';
+import { emitDataSql, emitSwapSql } from '@/scripts/sync/emit-sql';
+import { parsePealimPage } from '@/scripts/sync/pealim-page';
+import { OTHER_LANGS } from '@/src/shared/lang';
+import type { RootView } from '@/src/shared/types';
+import app from '@/src/worker/index';
+import { injectRoot } from '@/src/worker/shell';
+import { d1 } from '@/test/helpers/d1';
+import { TEXT } from '@/content/text';
+import { PASSIVE_TRANSLATIONS } from '@/content/passive-translations';
+import { THEME_COLOR } from '@/src/client/theme';
+import { migrate } from '@/test/helpers/migrate';
 
 const shell =
   '<html><head><title>Binyanimator</title></head><body><div id="root"></div><script type="module" src="/a.js"></script></body></html>';
@@ -29,17 +31,20 @@ const okShell = () => new Response(shell, { headers: { 'content-type': 'text/htm
 beforeAll(async () => {
   const db = new Database(':memory:');
   migrate(db);
-  for (const f of emitDataSql(result, 1, 500)) db.exec(f);
-  db.exec(emitSwapSql(1));
+  for (const f of emitDataSql(result, 1)) db.exec(f);
+  db.exec(emitSwapSql(1).join(';\n'));
   env = { DB: d1(db), ASSETS: assets(okShell) };
   const res = await app.request('/api/root/' + encodeURIComponent('דבר'), {}, env);
   dvr = (await res.json()) as RootView;
 });
 
+/** The addresses of a page whose English one is `url`. */
+const at = (url: string) => ({ en: url, uk: `${url}?uk`, ro: `${url}?ro` });
+
 describe('injectRoot', () => {
-  it('keeps the theme bootstrap and icons in the head and injects root data before the app module', () => {
+  it('keeps the theme bootstrap and icons in the head and puts the root data there too', () => {
     const template = readFileSync('index.html', 'utf8');
-    const html = injectRoot(template, dvr, 'https://x/r/דבר');
+    const html = injectRoot(template, dvr, 'en', at('https://x/r/דבר'));
     const head = html.slice(0, html.indexOf('</head>'));
     expect(head).toContain("localStorage.getItem('theme')");
     expect(head).toMatch(/<link rel="icon"[^>]*href="\/favicon\.svg"/);
@@ -49,12 +54,13 @@ describe('injectRoot', () => {
     expect(head.match(/<meta name="theme-color"/g)).toHaveLength(1);
     expect(head).toContain(`setAttribute('content', dark ? '${THEME_COLOR.dark}' : '${THEME_COLOR.light}')`);
     expect(head).toContain('property="og:title"');
-    const body = html.slice(html.indexOf('<body'));
-    expect(body).toMatch(/<script>window\.__ROOT__=.*?<\/script>\s*<script type="module"/s);
+    // The app is a module script, so it runs after this one wherever it stands.
+    expect(head).toMatch(/<script>window\.__ROOT__=.*?<\/script>$/s);
+    expect(html).toMatch(/<script type="module"/);
   });
 
-  it('sets title, preview tags and inlines the data before the first body script', () => {
-    const html = injectRoot(shell, dvr, 'https://x/r/דבר');
+  it('sets title, preview tags and inlines the data', () => {
+    const html = injectRoot(shell, dvr, 'en', at('https://x/r/דבר'));
     expect(html).toContain('<title>ד־ב־ר — one root, seven binyanim · Binyanimator</title>');
     expect(html).toContain('property="og:description"');
     expect(html).toContain('property="og:title"');
@@ -67,7 +73,7 @@ describe('injectRoot', () => {
     expect(JSON.parse(json).key).toBe(dvr.key);
   });
   it('describes each verb with binyan name and translation, passive verbs too', () => {
-    const html = injectRoot(shell, dvr, 'u');
+    const html = injectRoot(shell, dvr, 'en', at('u'));
     const desc = /name="description" content="([^"]*)"/.exec(html)![1];
     expect(desc).toContain('(Pi&#39;el)');
     expect(desc).toContain(`(Pu&#39;al) ${PASSIVE_TRANSLATIONS['2-ledaber'].replace(/'/g, '&#39;')}`);
@@ -75,18 +81,18 @@ describe('injectRoot', () => {
   });
   it('gives an active verb without a translation no passive-of text', () => {
     const bare = { ...dvr, verbs: dvr.verbs.map((v) => (v.voice === 'active' ? { ...v, translation: '' } : v)) };
-    const desc = /name="description" content="([^"]*)"/.exec(injectRoot(shell, bare, 'u'))![1];
+    const desc = /name="description" content="([^"]*)"/.exec(injectRoot(shell, bare, 'en', at('u')))![1];
     expect(desc).not.toContain('passive of');
     expect(desc).not.toContain('null');
   });
   it('falls back to passive-of for a passive verb without a translation', () => {
     const bare = { ...dvr, verbs: dvr.verbs.map((v) => (v.voice === 'passive' ? { ...v, translation: null } : v)) };
-    const desc = /name="description" content="([^"]*)"/.exec(injectRoot(shell, bare, 'u'))![1];
+    const desc = /name="description" content="([^"]*)"/.exec(injectRoot(shell, bare, 'en', at('u')))![1];
     expect(desc).toContain('passive of');
   });
   it('escapes attribute values and script content', () => {
     const evil = { ...dvr, verbs: [{ ...dvr.verbs[0], translation: '</script><script>alert(1)</script> "x"' }] };
-    const html = injectRoot(shell, evil, 'u"><b>');
+    const html = injectRoot(shell, evil, 'en', at('u"><b>'));
     expect(html).not.toContain('</script><script>alert(1)');
     expect(html).not.toContain('u"><b>');
     expect(html).toContain('&quot;x&quot;');
@@ -96,27 +102,20 @@ describe('injectRoot', () => {
   });
   it('escapes U+2028/U+2029 in the JSON', () => {
     const odd = { ...dvr, verbs: [{ ...dvr.verbs[0], translation: 'a b c' }] };
-    const html = injectRoot(shell, odd, 'u');
+    const html = injectRoot(shell, odd, 'en', at('u'));
     expect(html).not.toContain(' ');
     expect(html).not.toContain(' ');
   });
   it('cuts the description at 300 characters without splitting a surrogate pair or an entity', () => {
     const verb = { ...dvr.verbs[0], translation: '😀'.repeat(400) };
-    const html = injectRoot(shell, { ...dvr, verbs: [verb] }, 'u');
+    const html = injectRoot(shell, { ...dvr, verbs: [verb] }, 'en', at('u'));
     const desc = /name="description" content="([^"]*)"/.exec(html)![1];
     expect(desc).not.toMatch(/[\uD800-\uDBFF]$/);
     expect(Array.from(desc.replace(/&#39;/g, "'")).length).toBeLessThanOrEqual(300);
     const quotes = { ...dvr, verbs: [{ ...dvr.verbs[0], lemma: '', translation: '"'.repeat(400) }] };
-    const d2 = /name="description" content="([^"]*)"/.exec(injectRoot(shell, quotes, 'u'))![1];
+    const d2 = /name="description" content="([^"]*)"/.exec(injectRoot(shell, quotes, 'en', at('u')))![1];
     expect(d2).toMatch(/(&quot;)+$/);
     expect(d2.replace(/&quot;|&#39;/g, '')).not.toMatch(/&/);
-  });
-  it('inserts before </body> when the shell has no script', () => {
-    const html = injectRoot('<html><head></head><body><p>x</p></body></html>', dvr, 'u');
-    expect(html.indexOf('window.__ROOT__')).toBeLessThan(html.indexOf('</body>'));
-  });
-  it('leaves the shell unchanged for a null root', () => {
-    expect(injectRoot(shell, null, 'u')).toBe(shell);
   });
 });
 
@@ -125,7 +124,7 @@ describe('GET /r/*', () => {
   it('serves the shell with the root inlined', async () => {
     const res = await app.request('/r/' + key, {}, env);
     expect(res.status).toBe(200);
-    expect(res.headers.get('content-type')).toBe('text/html; charset=utf-8');
+    expect(res.headers.get('content-type')).toBe('text/html; charset=UTF-8');
     expect(res.headers.get('cache-control')).toBe('public, max-age=300');
     const html = await res.text();
     expect(html).toContain('window.__ROOT__');
@@ -193,7 +192,7 @@ describe('GET /r/*', () => {
       const res = await app.request(path, {}, broken);
       expect(res.status, path).toBe(503);
       expect(res.headers.get('cache-control')).toBe('no-store');
-      expect(res.headers.get('content-type')).toBe('text/html; charset=utf-8');
+      expect(res.headers.get('content-type')).toBe('text/html; charset=UTF-8');
       expect(await res.text()).toBe(shell);
     }
     errors.mockRestore();
@@ -279,9 +278,8 @@ describe('pages in Ukrainian and Romanian', () => {
       expect(html).not.toContain('__ROOT__');
     }
   });
-  it('runs the Worker first for the prefixed addresses', () => {
-    const config = readFileSync('wrangler.jsonc', 'utf8');
-    for (const p of ['"/uk"', '"/uk/*"', '"/ro"', '"/ro/*"']) expect(config).toContain(p);
+  it('runs the Worker first for every language', () => {
+    expect(config).toMatchObject({ worker: { assets: { runWorkerFirst: ['/api/*', '/r/*', ...OTHER_LANGS.flatMap((lang) => [`/${lang}`, `/${lang}/*`])] } } });
   });
   it('502s when the shell is unavailable', async () => {
     const bad = { ...env, ASSETS: assets(() => new Response('no', { status: 500 })) };

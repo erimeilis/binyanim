@@ -1,14 +1,15 @@
-import { useEffect, useState } from 'react';
-import { fetchRoots, fetchRootStats } from '../api';
-import { DataLangProvider, useDataLang, useLang, useText } from '../lang';
-import Link from '../components/Link';
-import { LETTERS } from '../../shared/hebrew';
-import type { Lang } from '../../shared/lang';
-import type { Route } from '../router';
-import { isProductive, PRODUCTIVE_MIN } from '../../shared/productive';
-import type { RootCounts, RootListItem, RootStats } from '../../shared/types';
-import BinyanBadge from '../components/BinyanBadge';
-import { listMeaning } from '../../shared/listMeaning';
+import { fetchRoots, fetchRootStats } from '@/src/client/api';
+import { DataLangProvider, useDataLang, useLang, useText } from '@/src/client/lang';
+import Link from '@/src/client/components/common/Link';
+import { LETTERS } from '@/src/shared/hebrew';
+import type { Navigate } from '@/src/client/router';
+import { rootRoute } from '@/src/shared/route';
+import { isProductive, PRODUCTIVE_MIN } from '@/src/shared/productive';
+import type { RootCounts, RootListItem } from '@/src/shared/types';
+import BinyanBadge from '@/src/client/components/root/BinyanBadge';
+import { listMeaning } from '@/src/shared/listMeaning';
+import { useLoaded } from '@/src/client/useLoaded';
+import { usePageTitle } from '@/src/client/usePageTitle';
 
 /** A productive count's colour, under the letters and in the count lines. */
 const PRODUCTIVE = 'text-active';
@@ -27,14 +28,14 @@ function Counts({ roots, productive }: RootCounts) {
   );
 }
 
-function RootList({ items, navigate }: { items: RootListItem[]; navigate?: (r: Route) => void }) {
+function RootList({ items, navigate }: { items: RootListItem[]; navigate?: Navigate }) {
   const written = useDataLang();
   return (
     <ul className="columns-[20rem] gap-x-14">
       {items.map((r) => (
         <li key={r.key} className="break-inside-avoid border-b border-rule">
           <Link
-            to={{ name: 'root', key: r.key, binyan: null, slug: null, form: null }}
+            to={rootRoute(r.key)}
             navigate={navigate}
             className="row-link group flex min-h-13 items-center gap-3 py-1"
           >
@@ -52,45 +53,13 @@ function RootList({ items, navigate }: { items: RootListItem[]; navigate?: (r: R
   );
 }
 
-export default function RootsBrowser({ letter, navigate }: { letter: string | null; navigate?: (r: Route) => void }) {
+export default function RootsBrowser({ letter, navigate }: { letter: string | null; navigate?: Navigate }) {
   const lang = useLang();
   const text = useText();
-  // Results and errors remember the letter they belong to, so going back to /roots (or to another letter)
-  // never shows the previous letter's list or counts. A language switch keeps the list until the new one lands, or if that fails.
-  const [loaded, setLoaded] = useState<{ letter: string; lang: Lang; items: RootListItem[] } | null>(null);
-  const [failed, setFailed] = useState<{ letter: string; lang: Lang } | null>(null);
-  const [stats, setStats] = useState<RootStats | null>(null);
-  const items = loaded && loaded.letter === letter ? loaded.items : null;
-  const error = letter !== null && failed?.letter === letter && failed.lang === lang;
-
-  useEffect(() => {
-    document.title = letter ? text.title.rootsLetter(letter) : text.title.roots;
-  }, [letter, text]);
-
-  useEffect(() => {
-    let live = true;
-    // The site-wide counts are a nicety: without them the page still works.
-    fetchRootStats().then(
-      (s) => live && setStats(s),
-      () => {},
-    );
-    return () => {
-      live = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!letter) return;
-    let live = true;
-    setFailed(null);
-    fetchRoots(letter, lang).then(
-      (r) => live && setLoaded({ letter, lang, items: r }),
-      () => live && setFailed({ letter, lang }),
-    );
-    return () => {
-      live = false;
-    };
-  }, [letter, lang]);
+  usePageTitle(letter ? text.title.rootsLetter(letter) : text.title.roots);
+  // The site-wide counts are a nicety: without them the page still works.
+  const { data: stats } = useLoaded({ item: 'stats', load: fetchRootStats });
+  const { data: items, lang: itemsLang, failed } = useLoaded({ item: letter, lang, load: (first) => fetchRoots(first, lang) });
 
   return (
     <div className="space-y-5">
@@ -129,8 +98,8 @@ export default function RootsBrowser({ letter, navigate }: { letter: string | nu
           );
         })}
       </nav>
-      {letter && items === null && !error && <p role="status">{text.loading}</p>}
-      {error && <p role="alert" className="text-danger">{text.roots.failed}</p>}
+      {letter && !items && !failed && <output className="block">{text.loading}</output>}
+      {failed && <p role="alert" className="text-danger">{text.roots.failed}</p>}
       {items && items.length === 0 && <p>{text.roots.none}</p>}
       {items && items.length > 0 && (
         <>
@@ -141,7 +110,7 @@ export default function RootsBrowser({ letter, navigate }: { letter: string | nu
             </span>
           </h2>
           <Counts roots={items.length} productive={items.filter((r) => isProductive(r.binyanCount)).length} />
-          <DataLangProvider lang={loaded!.lang}>
+          <DataLangProvider lang={itemsLang}>
             <RootList items={items} navigate={navigate} />
           </DataLangProvider>
         </>

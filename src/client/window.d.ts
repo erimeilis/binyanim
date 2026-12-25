@@ -1,4 +1,4 @@
-import type { RootView } from '../shared/types';
+import type { RootView } from '@/src/shared/types';
 
 declare global {
   interface Window {
