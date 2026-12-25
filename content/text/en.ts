@@ -85,7 +85,6 @@ export const en: Text = {
     heading: 'Words with this root',
     other: 'Other words',
     pos: Object.fromEntries(PART_OF_SPEECH.map((p) => [p.pos, p.title])) as Text['words']['pos'],
-    genderShort: { masculine: 'm.', feminine: 'f.' },
     gender: { masculine: 'masculine', feminine: 'feminine' },
     pattern: (pattern) => `${pattern} pattern`,
     actionNouns: (binyan) => `${binyan} action nouns`,

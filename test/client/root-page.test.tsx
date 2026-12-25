@@ -587,11 +587,11 @@ describe.each(['light', 'dark'] as const)('colour tokens, %s theme', (theme) => 
     expect(on('r2-large', 'page')).toBeGreaterThanOrEqual(3);
     for (const [fg, bg] of [['arm-active', 'active'], ['arm-passive', 'passive'], ['arm-middle', 'page']]) expect(on(fg, bg), fg).toBeGreaterThanOrEqual(3);
   });
-  it('each part of speech reads in its own colour, and in grey, on its wash', () => {
+  it('each part of speech reads in its own colour, in grey, and in the root letters\' colours, on its wash', () => {
     const share = Number(CSS.match(theme === 'light' ? /:root \{[^}]*--wash: (\d)%/ : /:root\.dark \{[^}]*--wash: (\d)%/)![1]) / 100;
     for (const tone of ['noun', 'adjective', 'adverb', 'preposition', 'conjunction', 'numeral', 'pronoun', 'interjection', 'other']) {
       const wash = theme === 'light' && tone === 'adjective' ? token(theme, 'active') : mix(token(theme, tone), token(theme, 'page'), share);
-      for (const fg of [tone, 'ink', 'muted']) expect(contrast(token(theme, fg), wash), `${fg} on ${tone}`).toBeGreaterThanOrEqual(4.5);
+      for (const fg of [tone, 'ink', 'muted', ...RADICALS]) expect(contrast(token(theme, fg), wash), `${fg} on ${tone}`).toBeGreaterThanOrEqual(4.5);
     }
   });
   it('the binyan mark in a wheel cell stands on a rim of the page, where each binyan colour passes 3:1', () => {
@@ -666,7 +666,7 @@ describe('RootWords', () => {
     expect(section).toContain('Nouns');
     expect(section).toContain(he('דִּיבּוּר'));
     expect(section).toContain('speech, talk; speaking, talking');
-    expect(section).toContain('m.');
+    expect(section).toContain('aria-label="masculine"');
     expect(section).toContain(esc('kittul pattern · Pi\'el action nouns'));
     expect(section).toContain('href="https://www.pealim.com/dict/6000-dibur/"');
   });

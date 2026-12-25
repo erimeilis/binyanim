@@ -13,6 +13,9 @@ import type { Lang } from '../../shared/lang';
 import { pluralEnding } from '../../shared/plural';
 import type { ShapeView, ShapeWord } from '../../shared/types';
 
+/** A zone's colour for text: the active arm's own orange is too light for small letters. */
+const ZONE_TEXT = { passive: 'var(--arm-passive)', middle: 'var(--arm-middle)', active: 'var(--active-text)' } as const;
+
 /** Of a pattern's masculine nouns with a plural, how many take ־וֹת. */
 function masculinePlurals(words: readonly ShapeWord[]): { ot: number; all: number } {
   const endings = words.filter((w) => w.pos === 'noun' && w.gender === 'masculine').map((w) => pluralEnding(w.plural)).filter((e) => e !== null);
@@ -48,37 +51,44 @@ export function ShapeContent({ id, data, error = false, navigate }: {
           {`← ${t.back}`}
         </Link>
       </p>
-      <h1 className="page-title flex flex-wrap items-baseline gap-x-5 gap-y-1">
-        <span dir="rtl" lang="he" className="text-[3.25rem] leading-tight">
-          {shape.template}
-        </span>
-        <span className="text-xl text-muted">{(names.length > 0 ? names : [shape.id]).map(text.words.pattern).join(' · ')}</span>
-      </h1>
-      {family && (
-        <p>
-          <span className="text-muted">{`${t.familyLabel}: `}</span>
-          {`${t.family[family.id]} · `}
-          <bdi dir="rtl" lang="he" className="text-[1.15em] leading-none">
-            {family.hebrew}
-          </bdi>
-        </p>
-      )}
-      {meaning && <p>{meaning}</p>}
-      {!family && !meaning && <p className="text-muted">{t.noFamily}</p>}
-      {binyan && (
-        <p data-binyan={binyan} style={{ color: `var(--arm-${zoneOf(binyan)})` }}>
-          {text.words.actionNouns(text.binyan[binyan].name)}
-        </p>
-      )}
+      {/* The pattern on the right, what is said about it on the left; under the pattern when both do not fit. */}
+      <div className="flex flex-row-reverse flex-wrap items-center gap-x-8 gap-y-3">
+        <h1 className="page-title flex max-w-full flex-col items-end text-right">
+          <span dir="rtl" lang="he" className="text-[3.25rem] leading-tight">
+            {shape.template}
+          </span>
+          <span className="text-xl text-muted">{(names.length > 0 ? names : [shape.id]).map(text.words.pattern).join(' · ')}</span>
+        </h1>
+        <div className="min-w-0 grow basis-56 space-y-1">
+          {family && (
+            <p>
+              <span className="text-muted">{`${t.familyLabel}: `}</span>
+              {`${t.family[family.id]} · `}
+              <bdi dir="rtl" lang="he" className="text-[1.15em] leading-none">
+                {family.hebrew}
+              </bdi>
+            </p>
+          )}
+          {/* The meaning of an action-noun pattern names its binyan, so it takes the colour of that binyan's zone. */}
+          {meaning && (
+            <p className="first-letter:uppercase" data-binyan={binyan} style={binyan && { color: ZONE_TEXT[zoneOf(binyan)] }}>
+              {meaning}
+            </p>
+          )}
+          {!family && !meaning && <p className="text-muted">{t.noFamily}</p>}
+          {words.length > 0 && (
+            <p className="text-muted">
+              {t.words(words.length)}
+              {masculine.all > 0 && ` · ${t.masculineOt(masculine.ot, masculine.all)}`}
+            </p>
+          )}
+        </div>
+      </div>
       {data === undefined && !error && <p role="status">{text.loading}</p>}
       {data === undefined && error && <p role="alert" className="text-danger">{t.shapeFailed}</p>}
       {data && words.length === 0 && <p>{t.empty}</p>}
       {data && words.length > 0 && (
         <DataLangProvider lang={data.lang ?? 'en'}>
-          <p className="text-muted">
-            {t.words(words.length)}
-            {masculine.all > 0 && ` · ${t.masculineOt(masculine.ot, masculine.all)}`}
-          </p>
           {groupWords(words, text.words).map((g) => (
             <section key={g.title} data-pos={g.pos} className="tone space-y-5" style={{ '--tone': `var(${toneOf(g.pos)})` } as CSSProperties}>
               <h2 className="text-[1.0625rem] font-normal" style={{ color: 'var(--tone)' }}>

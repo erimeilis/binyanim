@@ -1000,4 +1000,59 @@
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
     gap: 2.2rem 3.5rem;
   }
+
+  /* One word: the Hebrew on the right edge, what is said about it on the left. */
+  .word {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: start;
+    column-gap: 1.25rem;
+  }
+
+  .word-name {
+    grid-area: 1 / 2;
+    font-size: 1.65rem;
+    line-height: 1.2;
+  }
+
+  .word-about {
+    grid-area: 1 / 1;
+    padding-top: 0.3rem;
+  }
+
+  .word-links {
+    grid-column: 1 / -1;
+    padding-top: 0.3rem;
+    color: var(--muted);
+    font-size: 0.9375rem;
+  }
+
+  /* The figure of a noun's gender, then the translation or the plural; the two lines keep one column of figures. */
+  .word-line {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.35rem;
+  }
+
+  .noun-icon {
+    flex: none;
+    margin-left: -0.3rem;
+  }
+
+  .source-link {
+    padding: 0.3rem;
+    margin-left: -0.3rem;
+    transition: color 0.15s;
+  }
+
+  .source-link:hover {
+    color: var(--lit);
+  }
+
+  .source-link svg {
+    display: inline-block;
+    width: 1rem;
+    height: 1rem;
+    vertical-align: -0.15rem;
+  }
 }

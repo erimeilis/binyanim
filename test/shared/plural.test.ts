@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { otherGenderEnding, pluralEnding } from '../../src/shared/plural';
+import { otherGenderEnding, pluralEnding, usualPlural } from '../../src/shared/plural';
 
 describe('plural endings', () => {
   it('names the ending', () => {
@@ -27,6 +27,15 @@ describe('plural endings', () => {
   });
   it('calls any other ending other', () => {
     expect(pluralEnding('אֲנָשִׁי')).toBe('other');
+  });
+  it('knows the usual plural of each gender', () => {
+    expect(usualPlural('masculine', 'דִּבּוּרִים')).toBe(true);
+    expect(usualPlural('feminine', 'סְבִיבוֹת')).toBe(true);
+    expect(usualPlural('masculine', 'חַלּוֹנוֹת')).toBe(false);
+    expect(usualPlural('feminine', 'שָׁנִים')).toBe(false);
+    expect(usualPlural('masculine', 'מִסְפָּרַיִם')).toBe(false);
+    expect(usualPlural(null, 'דִּבּוּרִים')).toBe(false);
+    expect(usualPlural('masculine', null)).toBe(false);
   });
   it("marks the other gender's ending only for a known gender", () => {
     expect(otherGenderEnding('masculine', 'חַלּוֹנוֹת')).toBe(true);

@@ -36,7 +36,8 @@ const TINT = {
   none: 'text-[#746861] dark:text-[#c6b7ad]',
 };
 
-export default function PersonIcon({ slot }: { slot: FormSlot }) {
+/** `size`: the classes that size it; the ones of a verb form's row unless given. */
+export default function PersonIcon({ slot, size = 'size-7' }: { slot: FormSlot; size?: string }) {
   const { person, number, gender } = parseSlotPerson(slot);
   const body = {
     m: 'M-4 17a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v6h-8Z',
@@ -46,7 +47,7 @@ export default function PersonIcon({ slot }: { slot: FormSlot }) {
   const front = person === 2 ? 16 : number === 'pl' ? 10.5 : 14;
 
   return (
-    <svg aria-hidden="true" viewBox="0 0 28 28" className={`size-7 shrink-0 ${TINT[gender]}`} fill="currentColor">
+    <svg aria-hidden="true" viewBox="0 0 28 28" className={`${size} shrink-0 ${TINT[gender]}`} fill="currentColor">
       {number === null ? (
         <rect x="10" y="13" width="8" height="2" rx="1" />
       ) : (

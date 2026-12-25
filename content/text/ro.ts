@@ -99,7 +99,6 @@ export const ro: Text = {
       'ordinal numeral': 'Numerale ordinale',
       interjection: 'Interjecții',
     },
-    genderShort: { masculine: 'm.', feminine: 'f.' },
     gender: { masculine: 'masculin', feminine: 'feminin' },
     pattern: (pattern) => `tiparul ${pattern}`,
     actionNouns: (binyan) => `substantive de acțiune din ${binyan}`,

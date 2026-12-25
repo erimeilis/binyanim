@@ -59,7 +59,7 @@ export interface Text {
   verb: { formsOf: (lemma: string) => string; source: string; tapForm: string; changes: string };
   words: {
     heading: string; other: string; pos: Record<Pos, string>;
-    genderShort: { masculine: string; feminine: string }; gender: { masculine: string; feminine: string };
+    gender: { masculine: string; feminine: string };
     pattern: (pattern: string) => string; actionNouns: (binyan: string) => string;
     /** Before a noun's plural: "pl." */
     pluralShort: string;
