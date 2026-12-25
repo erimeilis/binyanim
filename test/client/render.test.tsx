@@ -116,10 +116,20 @@ describe('WordCard', () => {
   const card = (w: WordView, root?: { key: string; root: string }, lang: Lang = 'en') =>
     renderToString(<LangProvider lang={lang}><ul><WordCard word={w} root={root} /></ul></LangProvider>);
 
-  it("shows a noun's plural after its short label, as Hebrew", () => {
-    const html = card(word({ plural: 'דִּבּוּרִים', lemma: 'דִּבּוּר' }));
-    expect(html).toMatch(/pl\.[^<]*<bdi dir="rtl" lang="he"[^>]*>דִּבּוּרִים<\/bdi>/);
-    expect(html).not.toContain(TEXT.en.words.otherEnding.masculine);
+  it("shows a noun's unusual plural beside its icon, as Hebrew", () => {
+    const html = card(word({ plural: 'חַלּוֹנוֹת' }));
+    expect(html).toMatch(/aria-label="pl\. masculine"[^>]*><svg.*?<\/svg><\/span><bdi dir="rtl" lang="he"[^>]*>חַלּוֹנוֹת<\/bdi>/s);
+    // The noun's own figure stands before its translation.
+    expect(html).toMatch(/aria-label="masculine"[^>]*><svg.*?<\/svg><\/span><p>window<\/p>/s);
+    // Neither ending, here the dual, is unusual too, for either gender.
+    for (const gender of ['masculine', 'feminine'] as const) expect(card(word({ gender, plural: 'מִסְפָּרַיִם' }))).toContain('מִסְפָּרַיִם');
+  });
+  it('leaves out a plural built the usual way: ־ִים for a masculine noun, ־וֹת for a feminine one', () => {
+    for (const w of [word({ plural: 'דִּבּוּרִים' }), word({ gender: 'feminine', plural: 'סְבִיבוֹת' })]) {
+      expect(card(w)).not.toContain(w.plural);
+      expect(card(w)).not.toContain('aria-label="pl.');
+      expect(card(w)).toContain(`aria-label="${w.gender}"`);
+    }
   });
   it("marks a masculine noun with ־וֹת and a feminine noun with ־ִים as taking the other gender's ending", () => {
     // The explanation is text on the card, not a hover title: a keyboard or a touch screen reads it too.
@@ -153,8 +163,29 @@ describe('WordCard', () => {
   });
   it("ends with a link to the word's root when given one", () => {
     const html = card(word(), { key: 'חלל', root: 'ח־ל־ל' });
-    expect(html).toMatch(new RegExp(`<a href="/r/${encodeURIComponent('חלל')}"[^>]*>.*ח־ל־ל.*</a>`, 's'));
+    const link = new RegExp(`<a href="/r/${encodeURIComponent('חלל')}"[^>]*>(.*?)</a>`, 's').exec(html)![1];
+    expect(link.replace(/<[^>]+>/g, '')).toBe('ח־ל־ל');
+    expect(link).toContain('data-radical="3"');
     expect(card(word())).not.toContain('/r/');
+  });
+  it('colours the letters of the root link alone, never the word or its plural', () => {
+    const dibur = word({ lemma: 'דִּיבּוּר', plural: 'דִּיבּוּרוֹת', pattern: 'kittul', patternKey: 'qittul' });
+    expect(card(dibur, { key: 'דבר', root: 'ד־ב־ר' }).match(/data-radical=/g)).toHaveLength(3);
+    expect(card(dibur)).not.toContain('data-radical');
+  });
+  it("shows a noun's gender and number as named icons, not as letters", () => {
+    const html = card(word({ gender: 'feminine', plural: 'שָׁנִים' }));
+    expect(html).toMatch(/role="img" aria-label="feminine" title="feminine"[^>]*><svg/);
+    expect(html).toMatch(/role="img" aria-label="pl\. feminine" title="pl\. feminine"[^>]*><svg/);
+    expect(html.replace(/<[^>]+>/g, '')).not.toMatch(/f\.|pl\./);
+    expect(card(word({ gender: null, plural: 'סְבִיבוֹת' }))).toContain('aria-label="pl."');
+  });
+  it('links Pealim by an icon that is named for a screen reader and on hover', () => {
+    const link = /<a href="https:\/\/www\.pealim\.com[^>]*>.*?<\/a>/s.exec(card(word()))![0];
+    expect(link).toContain('aria-label="Pealim"');
+    expect(link).toContain('title="Pealim"');
+    expect(link).toContain('<svg');
+    expect(link.replace(/<[^>]+>/g, '')).toBe('');
   });
   it("leaves the pattern out on a pattern's own page, where every card would repeat it", () => {
     const html = card(word({ pattern: 'kittul', patternKey: 'qittul' }), { key: 'חלל', root: 'ח־ל־ל' });

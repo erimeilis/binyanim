@@ -9,6 +9,9 @@ import type { ShapeView, ShapeWord } from '../../src/shared/types';
 const esc = (s: string): string =>
   s.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#x27;' })[ch]!);
 
+/** The text of a piece of HTML, without its tags. */
+const shown = (html: string): string => html.replace(/<[^>]+>/g, '');
+
 const word = (slug: string, extra: Partial<ShapeWord> = {}): ShapeWord => ({
   slug, lemma: slug, translation: `meaning of ${slug}`, pos: 'noun', gender: 'masculine', pattern: 'kittul', patternKey: 'qittul', plural: null,
   sourceUrl: null, rootKey: 'דבר', root: 'ד־ב־ר', ...extra,
@@ -22,16 +25,19 @@ describe('ShapePage', () => {
   it("heads the page with the template, Pealim's name, the family and the meaning line", () => {
     const html = page('qittul', qittul);
     const h1 = /<h1[^>]*>(.*?)<\/h1>/s.exec(html)![1];
-    expect(h1).toMatch(/<span[^>]*dir="rtl" lang="he"[^>]*>קִטּוּל<\/span>/);
-    expect(h1).toContain('kittul pattern');
+    expect(h1).toMatch(/^<span[^>]*dir="rtl" lang="he"/);
+    expect(shown(h1)).toBe('קִטּוּלkittul pattern');
+    expect(h1).not.toContain('data-radical');
     expect(html).toContain('Family');
     expect(html).toContain('Actions');
     expect(html).toContain('פעולות');
     expect(html).toContain(esc(TEXT.en.mishkalim.meaning.qittul));
     expect(html).not.toContain(esc(TEXT.en.mishkalim.noFamily));
   });
-  it("names the binyan of an action-noun pattern, in that binyan's zone colour", () => {
-    expect(page('qittul', qittul)).toMatch(new RegExp(`data-binyan="piel"[^>]*style="color:var\\(--arm-active\\)"[^>]*>${esc("Pi'el action nouns")}`));
+  it("names the binyan of an action-noun pattern once, in that binyan's zone colour", () => {
+    const html = page('qittul', qittul);
+    expect(html).toMatch(new RegExp(`data-binyan="piel"[^>]*style="color:var\\(--active-text\\)"[^>]*>${esc(TEXT.en.mishkalim.meaning.qittul!)}`));
+    expect(html).not.toContain(esc("Pi'el action nouns"));
     expect(page('hiqqatlut', { id: 'hiqqatlut', words: [] })).toMatch(/data-binyan="nifal"[^>]*style="color:var\(--arm-passive\)"/);
     expect(page('qattal', { id: 'qattal', words: [] })).not.toContain('data-binyan');
   });
@@ -60,7 +66,7 @@ describe('ShapePage', () => {
     expect(html.indexOf('meaning of a')).toBeLessThan(html.indexOf('meaning of b'));
     expect(html).toContain(`href="/r/${encodeURIComponent('דבר')}"`);
     expect(html).toContain(`href="/r/${encodeURIComponent('ספר')}"`);
-    expect(html).toContain('ס־פ־ר');
+    expect(shown(html)).toContain('ס־פ־ר');
     expect(html).toContain(esc(TEXT.en.mishkalim.words(2)));
   });
   it('counts the masculine nouns with a plural that take ־וֹת', () => {
@@ -81,7 +87,7 @@ describe('ShapePage', () => {
   });
   it('shows the heading while the words load, and an error when they fail', () => {
     const loading = page('qittul', undefined);
-    expect(loading).toContain('קִטּוּל');
+    expect(shown(loading)).toContain('קִטּוּל');
     expect(loading).toContain(TEXT.en.loading);
     const failed = renderToString(<ShapeContent id="qittul" data={undefined} error />);
     expect(failed).toContain(esc(TEXT.en.mishkalim.shapeFailed));
@@ -91,7 +97,7 @@ describe('ShapePage', () => {
   it("shows the site's not-found view for a shape the API does not know", () => {
     const html = page('qittul', null);
     expect(html).toContain(TEXT.en.notFound.heading);
-    expect(html).not.toContain('קִטּוּל');
+    expect(shown(html)).not.toContain('קִטּוּל');
   });
   it('marks meanings still in English on a page in another language', () => {
     const html = page('qittul', { id: 'qittul', lang: 'uk', words: [word('a', { english: true }), word('b', { translation: 'слово' })] }, 'uk');

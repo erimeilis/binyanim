@@ -95,7 +95,6 @@ export const uk: Text = {
       'ordinal numeral': 'Порядкові числівники',
       interjection: 'Вигуки',
     },
-    genderShort: { masculine: 'ч. р.', feminine: 'ж. р.' },
     gender: { masculine: 'чоловічий рід', feminine: 'жіночий рід' },
     pattern: (pattern) => `модель ${pattern}`,
     actionNouns: (binyan) => `іменники дії біньяну ${binyan}`,

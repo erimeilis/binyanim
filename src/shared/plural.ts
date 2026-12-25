@@ -20,6 +20,12 @@ export function pluralEnding(plural: string | null): PluralEnding | null {
   return 'other';
 }
 
+/** A masculine noun with ־ִים or a feminine noun with ־וֹת: a reader can build this plural without being told. */
+export function usualPlural(gender: 'masculine' | 'feminine' | null, plural: string | null): boolean {
+  const ending = pluralEnding(plural);
+  return (gender === 'masculine' && ending === 'im') || (gender === 'feminine' && ending === 'ot');
+}
+
 /** A masculine noun with ־וֹת or a feminine noun with ־ִים: its plural takes the other gender's usual ending. */
 export function otherGenderEnding(gender: 'masculine' | 'feminine' | null, plural: string | null): boolean {
   const ending = pluralEnding(plural);
