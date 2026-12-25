@@ -101,7 +101,7 @@ export interface Text {
     passiveOf: (lemma: string, meaning: string | null) => string;
     rarelyUsed: (lemma: string, meaning: string | null) => string;
   };
-  footer: string;
+  footer: { source: string; madeBy: string };
   /** Pealim's root notes, by its English sentence. */
   notes: Readonly<Record<string, string>>;
 }

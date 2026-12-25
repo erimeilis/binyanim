@@ -178,6 +178,6 @@ export const en: Text = {
     passiveOf: (lemma, meaning) => `passive of ${lemma}${meaning ? ` (${meaning})` : ''}`,
     rarelyUsed: (lemma, meaning) => `rarely used; the passive of ${lemma}${meaning ? ` — ${meaning}` : ''}`,
   },
-  footer: 'Verb forms from Pealim',
+  footer: { source: 'Main source', madeBy: 'Made by' },
   notes: {},
 };

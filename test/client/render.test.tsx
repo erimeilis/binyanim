@@ -43,10 +43,12 @@ describe('render', () => {
     });
     expect(new Set(arcs).size).toBe(7);
   });
-  it('Footer credits Pealim with a link', () => {
+  it('Footer names Pealim as the main source, and who made the site with the current year', () => {
     const html = renderToString(<Footer />);
-    expect(html).toContain('Verb forms from Pealim (');
     expect(html).toContain('href="https://www.pealim.com"');
+    expect(html).toContain('href="https://redshoes.pro"');
+    const shown = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    expect(shown).toBe(`Main source: pealim.com Made by redshoes.pro · ${new Date().getFullYear()}`);
   });
   it('SearchBox offers its own clear button only when there is text, and a line that lights up in use', () => {
     expect(renderToString(<SearchBox />)).not.toContain('aria-label="Clear search"');

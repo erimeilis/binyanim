@@ -220,7 +220,7 @@ export const ro: Text = {
     passiveOf: (lemma, meaning) => `pasivul lui ${lemma}${meaning ? ` (${meaning})` : ''}`,
     rarelyUsed: (lemma, meaning) => `rar folosit; pasivul lui ${lemma}${meaning ? ` — ${meaning}` : ''}`,
   },
-  footer: 'Formele verbale provin de la Pealim',
+  footer: { source: 'Sursa principală', madeBy: 'Creat de' },
   notes: {
     'The final radical of this word can assimilate with the suffix in inflected forms.':
       'Ultima literă a rădăcinii acestui cuvânt se poate contopi cu sufixul în formele flexionate.',

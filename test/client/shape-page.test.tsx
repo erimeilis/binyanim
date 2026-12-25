@@ -69,6 +69,10 @@ describe('ShapePage', () => {
     expect(shown(html)).toContain('ס־פ־ר');
     expect(html).toContain(esc(TEXT.en.mishkalim.words(2)));
   });
+  it('writes each word by hand under its printed form, without points', () => {
+    const html = page('qittul', { id: 'qittul', words: [word('a', { lemma: 'אִיבּוּד' })] });
+    expect(html).toMatch(/אִיבּוּד<\/span><span class="hand[^"]*">איבוד<\/span>/);
+  });
   it('counts the masculine nouns with a plural that take ־וֹת', () => {
     expect(page('qittul', qittul)).toContain(esc(TEXT.en.mishkalim.masculineOt(1, 2)));
     const none = page('qittul', { id: 'qittul', words: [word('a'), word('f', { gender: 'feminine', plural: 'סְבִיבוֹת' }), word('u', { gender: null, plural: 'אַלּוֹנוֹת' })] });
