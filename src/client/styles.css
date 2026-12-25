@@ -480,6 +480,11 @@
     cursor: pointer;
   }
 
+  /* Set here, not inherited: Chrome paints an inherited fill black inside a visited link. */
+  .wheel a text {
+    fill: var(--ink);
+  }
+
   /* The cell answers, not the text: its words keep their colour and their contrast. */
   .wheel a:is(:hover, :focus-visible) .wheel-cell {
     fill: color-mix(in srgb, var(--tone) calc(var(--typical) + 10%), var(--page));
