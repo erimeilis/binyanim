@@ -1,4 +1,5 @@
-import type { Binyan } from '../src/shared/types';
+import type { Binyan } from '@/src/shared/types';
+import type { Shape } from './shapes';
 
 /**
  * The noun pattern (mishkal) each binyan forms its action nouns with, by Pealim's pattern key, as read from Pealim's
@@ -16,15 +17,11 @@ export const ACTION_NOUN_PATTERN: Readonly<Record<string, Binyan>> = {
   hitqatlut: 'hitpael',
 };
 
-/** Section headings for the parts of speech Pealim names, in the order the root page lists them. */
-export const PART_OF_SPEECH: readonly { pos: string; title: string }[] = [
-  { pos: 'noun', title: 'Nouns' },
-  { pos: 'adjective', title: 'Adjectives' },
-  { pos: 'adverb', title: 'Adverbs' },
-  { pos: 'preposition', title: 'Prepositions' },
-  { pos: 'pronoun', title: 'Pronouns' },
-  { pos: 'conjunction', title: 'Conjunctions' },
-  { pos: 'cardinal numeral', title: 'Numerals' },
-  { pos: 'ordinal numeral', title: 'Ordinal numerals' },
-  { pos: 'interjection', title: 'Interjections' },
-];
+/** The binyan whose action nouns have this shape, if one has. */
+export const actionNounBinyan = (shape: Shape): Binyan | undefined => ACTION_NOUN_PATTERN[shape.nouns.find((key) => key in ACTION_NOUN_PATTERN) ?? ''];
+
+/** The parts of speech Pealim names, in the order the root page lists them. */
+export const PARTS_OF_SPEECH = [
+  'noun', 'adjective', 'adverb', 'preposition', 'pronoun', 'conjunction', 'cardinal numeral', 'ordinal numeral', 'interjection',
+] as const;
+export type Pos = (typeof PARTS_OF_SPEECH)[number];

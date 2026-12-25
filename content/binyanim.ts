@@ -1,5 +1,6 @@
-import type { Binyan, FormSlot, Tense } from '../src/shared/types';
-import { SLOTS } from './endings';
+import { found } from '@/src/shared/found';
+import type { Binyan, FormSlot, Radical, Tense, Voice } from '@/src/shared/types';
+import { SLOTS, tenseOf } from './endings';
 
 /**
  * Teaching content for the seven binyanim, and the templates the breakdown engine matches.
@@ -31,19 +32,18 @@ import { SLOTS } from './endings';
 export type Templates = Readonly<Partial<Record<FormSlot, readonly string[]>>>;
 
 /** Extra templates keyed by the radical a root note must have dropped before they are tried. */
-export type DroppedTemplates = Readonly<Partial<Record<1 | 2 | 3, Templates>>>;
+type DroppedTemplates = Readonly<Partial<Record<Exclude<Radical, 4>, Templates>>>;
 
 /** Extra templates keyed by the radical a root note must license dropped before they are tried. */
-export type NotedTemplates = Readonly<Partial<Record<1 | 2 | 3, Templates>>>;
+type NotedTemplates = DroppedTemplates;
 
 export interface BinyanInfo {
   readonly id: Binyan;
   readonly name: string;
   readonly hebrew: string;
-  readonly voice: 'active' | 'passive';
+  readonly voice: Voice;
   readonly activeOf: Binyan | null;
   readonly sense: string;
-  readonly example: string;
   /** 'CiCeC'-style pattern per tense; where two vowel classes are common for strong roots, both, e.g. 'yiCCoC / yiCCaC'. */
   readonly display: Readonly<Partial<Record<Tense, string>>>;
   readonly templates: Templates;
@@ -62,17 +62,11 @@ type TemplateSpec = Partial<Record<Tense | FormSlot, string[]>>;
 
 /**
  * Expand per-tense templates to every slot of that tense; a per-slot entry overrides its tense, and an empty
- * per-slot list leaves that slot out. Each slot gets its own frozen copy, so no slot can change another through a
- * shared array.
+ * per-slot list leaves that slot out.
  */
 function bySlot(spec: TemplateSpec): Templates {
-  const out: Partial<Record<FormSlot, readonly string[]>> = {};
-  for (const slot of SLOTS) {
-    const tense = slot.split('.')[0] as Tense;
-    const t = spec[slot] ?? spec[tense];
-    if (t && t.length > 0) out[slot] = Object.freeze([...t]);
-  }
-  return Object.freeze(out);
+  const listOf = (slot: FormSlot): readonly string[] => spec[slot] ?? spec[tenseOf(slot)] ?? [];
+  return Object.fromEntries(SLOTS.filter((slot) => listOf(slot).length > 0).map((slot) => [slot, listOf(slot)]));
 }
 
 /**
@@ -84,15 +78,11 @@ function bySlot(spec: TemplateSpec): Templates {
 function finalHe(stem: string, infinitiveStem?: string): DroppedTemplates {
   const spec: TemplateSpec = { 'past.3fs': [`${stem}ת`] };
   if (infinitiveStem !== undefined) spec.infinitive = [`${infinitiveStem}ות`];
-  return Object.freeze({ 3: bySlot(spec) });
+  return { 3: bySlot(spec) };
 }
 
-const freezeInfo = (b: BinyanInfo): BinyanInfo => {
-  Object.freeze(b.display);
-  return Object.freeze(b);
-};
-
-const LIST: BinyanInfo[] = [
+/** In menorah order. */
+export const BINYANIM: readonly BinyanInfo[] = [
   {
     id: 'nifal',
     name: "Nif'al",
@@ -100,7 +90,6 @@ const LIST: BinyanInfo[] = [
     voice: 'passive',
     activeOf: 'paal',
     sense: "Passive or reflexive of Pa'al: to be done, or to do it to oneself.",
-    example: 'לְהִכָּתֵב — to be written (passive of לִכְתֹּב)',
     display: { past: 'niCCaC', present: 'niCCaC', future: 'yiCaCeC', imperative: 'hiCaCeC', infinitive: 'lehiCaCeC' },
     templates: bySlot({
       present: ['נ123'],
@@ -115,7 +104,7 @@ const LIST: BinyanInfo[] = [
     // between the root and the consonant ending (נְבוּכוֹתִי, נְבוּכוֹנוּ), and the future/imperative 'you/they (f. pl.)'
     // put a י before -נָה (תִּבּוֹכֶינָה, הִבּוֹכֶינָה). Both are pattern letters. Radical 2 reads as in the other hollow
     // forms: a ו radical 2 plainly (as in נָבוֹךְ), any other as a vowel letter.
-    templatesIfNoted: Object.freeze({
+    templatesIfNoted: {
       2: bySlot({
         past: ['נ123ו'],
         'past.3ms': [],
@@ -125,18 +114,13 @@ const LIST: BinyanInfo[] = [
         'future.3fp': ['123י'],
         'imperative.2fp': ['ה123י'],
       }),
-    }),
+    },
     // Geminate roots (licensed: "The middle and final radicals of this word are identical."): radical 2 merged into
     // radical 3, so most forms are the own templates with one letter fewer (נָסַב, יִסַּב, הִסַּב, לְהִסֹּב). Beyond them:
     // the past 1st/2nd persons put וֹ before the consonant ending (נְסַבּוֹתִי), 'you/they (f. pl.)' put י before -נָה
     // (תִּסַּבֶּינָה, הִסַּבֶּינָה), and some verbs write the stem vowel with ו (נִמּוֹק, נִמּוֹקָה, לְהִגּוֹל).
     templatesIfGeminate: bySlot({
-      'past.1s': ['נ123ו'],
-      'past.1p': ['נ123ו'],
-      'past.2ms': ['נ123ו'],
-      'past.2fs': ['נ123ו'],
-      'past.2mp': ['נ123ו'],
-      'past.2fp': ['נ123ו'],
+      past: ['נ123ו'],
       'past.3ms': ['נ12ו3'],
       'past.3fs': ['נ12ו3'],
       'past.3p': ['נ12ו3'],
@@ -154,7 +138,6 @@ const LIST: BinyanInfo[] = [
     voice: 'passive',
     activeOf: 'piel',
     sense: "Passive of Pi'el.",
-    example: 'דֻּבַּר — was spoken (passive of דִּבֵּר)',
     display: { past: 'CuCaC', present: 'meCuCaC', future: 'yeCuCaC' },
     templates: bySlot({ present: ['מ123'], past: ['123'], future: ['123'] }),
     templates4: bySlot({ present: ['מ1234'], past: ['1234'], future: ['1234'] }),
@@ -169,15 +152,14 @@ const LIST: BinyanInfo[] = [
     voice: 'passive',
     activeOf: 'hifil',
     sense: "Passive of Hif'il.",
-    example: 'הֻדְבַּר — was vanquished (passive of הִדְבִּיר)',
     display: { past: 'huCCaC', present: 'muCCaC', future: 'yuCCaC' },
     templates: bySlot({ present: ['מ123'], past: ['ה123'], future: ['123'] }),
     // Hollow roots (licensed: "The middle radical of this word disappears…"): with radical 2 gone, the u-vowel is a
     // shureq before radical 1 (הוּקַם, מוּקָם, אוּקַם). The ו is a pattern letter, not a radical.
-    templatesIfDropped: Object.freeze({
+    templatesIfDropped: {
       ...finalHe('ה123'), // הֻפְנְתָה
       2: bySlot({ present: ['מו123'], past: ['הו123'], future: ['ו123'] }),
-    }),
+    },
     // Geminate roots (licensed: "The middle and final radicals of this word are identical."): radical 2 merged into
     // radical 3, and the u-vowel is a shureq before radical 1, as in the hollow roots (הוּסַב, מוּסָב, אוּסַב).
     templatesIfGeminate: bySlot({ present: ['מו123'], past: ['הו123'], future: ['ו123'] }),
@@ -189,7 +171,6 @@ const LIST: BinyanInfo[] = [
     voice: 'active',
     activeOf: null,
     sense: 'Reflexive or reciprocal: doing it to oneself or to each other.',
-    example: 'לְהִתְלַבֵּשׁ — to get dressed (to dress oneself)',
     display: { past: 'hitCaCeC', present: 'mitCaCeC', future: 'yitCaCeC', imperative: 'hitCaCeC', infinitive: 'lehitCaCeC' },
     // The future's ת follows the person prefix: יִתְ־ = prefix י + pattern ת.
     templates: bySlot({ present: ['מת123'], past: ['הת123'], future: ['ת123'], imperative: ['הת123'], infinitive: ['הת123'] }),
@@ -217,7 +198,6 @@ const LIST: BinyanInfo[] = [
     voice: 'active',
     activeOf: null,
     sense: 'Causative: making something happen or making someone do it.',
-    example: 'לְהַכְתִּיב — to dictate (to make someone write)',
     display: { past: 'hiCCiC', present: 'maCCiC', future: 'yaCCiC', imperative: 'haCCeC', infinitive: 'lehaCCiC' },
     // The hiriq-yod stays where the stem vowel is i; it gives way to a/e before a
     // consonant ending (הִדְבַּרְתִּי, תַּדְבֵּרְנָה) and in the short imperative (הַדְבֵּר).
@@ -241,7 +221,7 @@ const LIST: BinyanInfo[] = [
     // written ה is radical 3 with no change (אַבְנֶה), and before a vowel ending radical 3 is dropped (הִפְנוּ).
     // Only for a root whose note says radical 3 disappears: for every root they would read the י of hollow הֵבִין as
     // radical 2.
-    templatesIfNoted: Object.freeze({
+    templatesIfNoted: {
       3: bySlot({
         present: ['מ123'],
         'past.3ms': ['ה123'],
@@ -252,7 +232,7 @@ const LIST: BinyanInfo[] = [
         'imperative.2fs': ['ה123'],
         'imperative.2mp': ['ה123'],
       }),
-    }),
+    },
     // Geminate roots (licensed: "The middle and final radicals of this word are identical."): radical 2 merged into
     // radical 3 and no hiriq-yod (הֵסֵב, יָסֵב, מֵסֵב, הָסֵבִּי). These are the yod slots without the yod, plus a וֹ before
     // the consonant ending of the past 1st/2nd persons (הֲנִצּוֹתִי) and a י before -נָה (תְּנִצֶּינָה); the slots whose
@@ -278,7 +258,6 @@ const LIST: BinyanInfo[] = [
     voice: 'active',
     activeOf: null,
     sense: 'Active, often intensive or causing a state.',
-    example: 'לְדַבֵּר — to speak',
     display: { past: 'CiCeC', present: 'meCaCeC', future: 'yeCaCeC', imperative: 'CaCeC', infinitive: 'leCaCeC' },
     templates: bySlot({ present: ['מ123'], past: ['123'], future: ['123'], imperative: ['123'], infinitive: ['123'] }),
     templates4: bySlot({ present: ['מ1234'], past: ['1234'], future: ['1234'], imperative: ['1234'], infinitive: ['1234'] }),
@@ -293,7 +272,6 @@ const LIST: BinyanInfo[] = [
     voice: 'active',
     activeOf: null,
     sense: 'Simple active: the basic action.',
-    example: 'לִכְתֹּב — to write',
     // Two vowel classes are common for strong roots: o-class (כּוֹתֵב, יִכְתֹּב, כְּתֹב) and
     // a-class/stative (יָשֵׁן, יִלְמַד, לְמַד; III-guttural יִשְׁמַע). The infinitive keeps o in both
     // (לִלְמֹד, לִשְׁמֹעַ), and the past is CaCaC in both.
@@ -320,12 +298,10 @@ const LIST: BinyanInfo[] = [
     // past 1st/2nd persons put וֹ before the consonant ending (סַבּוֹתִי), and 'you/they (f. pl.)' put י before -נָה
     // (תְּסֻבֶּינָה, סֻבֶּינָה).
     templatesIfGeminate: bySlot({
-      'past.1s': ['123ו'],
-      'past.1p': ['123ו'],
-      'past.2ms': ['123ו'],
-      'past.2fs': ['123ו'],
-      'past.2mp': ['123ו'],
-      'past.2fp': ['123ו'],
+      past: ['123ו'],
+      'past.3ms': [],
+      'past.3fs': [],
+      'past.3p': [],
       'future.2fp': ['123י'],
       'future.3fp': ['123י'],
       'imperative.2fp': ['123י'],
@@ -333,16 +309,4 @@ const LIST: BinyanInfo[] = [
   },
 ];
 
-/** In menorah order, frozen: entries, their display and template tables, every template list. */
-export const BINYANIM: readonly BinyanInfo[] = Object.freeze(LIST.map(freezeInfo));
-
-/** Pealim's binyan labels (upper-cased, straight apostrophe) → Binyan. */
-export const PEALIM_LABEL: Record<string, Binyan> = {
-  "PA'AL": 'paal',
-  "NIF'AL": 'nifal',
-  "PI'EL": 'piel',
-  "PU'AL": 'pual',
-  "HIF'IL": 'hifil',
-  "HUF'AL": 'hufal',
-  "HITPA'EL": 'hitpael',
-};
+export const binyanById = (id: Binyan): BinyanInfo => found(BINYANIM.find((b) => b.id === id), id);

@@ -1,6 +1,6 @@
-import type { Radical } from './radicalColors';
+import type { Radical } from '@/src/shared/types';
 
-export interface PatternPiece {
+interface PatternPiece {
   text: string;
   radical?: Radical;
 }
@@ -11,22 +11,12 @@ export interface PatternPiece {
  * many C's as radicals; otherwise (a 4-radical root, or no root) the alternative stays as it is.
  * Returns one piece list per alternative; each radical is its own piece.
  */
-export function slotPattern(display: string, radicals: readonly string[]): PatternPiece[][] {
-  return display.split(' / ').map((alt) => {
-    const cs = [...alt].filter((ch) => ch === 'C').length;
-    if (radicals.length === 0 || cs !== radicals.length) return [{ text: alt }];
-    const pieces: PatternPiece[] = [];
-    let k = 0;
-    for (const ch of alt) {
-      if (ch === 'C') {
-        pieces.push({ text: radicals[k], radical: (k + 1) as Radical });
-        k++;
-      } else if (pieces.length > 0 && pieces[pieces.length - 1].radical === undefined) {
-        pieces[pieces.length - 1].text += ch;
-      } else {
-        pieces.push({ text: ch });
-      }
-    }
-    return pieces;
+export const slotPattern = (display: string, radicals: readonly string[]): PatternPiece[][] =>
+  display.split(' / ').map((alt) => {
+    const between = alt.split('C');
+    if (radicals.length === 0 || between.length - 1 !== radicals.length) return [{ text: alt }];
+    return between
+      .flatMap((text, i): PatternPiece[] => [{ text }, { text: radicals[i] ?? '', radical: (i + 1) as Radical }])
+      .slice(0, -1)
+      .filter(({ text }) => text !== '');
   });
-}

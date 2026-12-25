@@ -1,25 +1,25 @@
 import type { ReactNode } from 'react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { TEXT } from '../../content/text';
-import App from '../../src/client/App';
-import BinyanBadge from '../../src/client/components/BinyanBadge';
-import EndingsTable from '../../src/client/components/EndingsTable';
-import BreakdownView from '../../src/client/components/BreakdownView';
-import RootNotes from '../../src/client/components/RootNotes';
-import VerbMeaning from '../../src/client/components/VerbMeaning';
-import RootWords from '../../src/client/components/RootWords';
-import SearchBox from '../../src/client/components/SearchBox';
-import { DataLangProvider, LangProvider } from '../../src/client/lang';
-import { storeLang, storedLang } from '../../src/client/langChoice';
-import Home from '../../src/client/pages/Home';
-import RootPage, { RootNotFound } from '../../src/client/pages/RootPage';
-import SearchResults from '../../src/client/pages/SearchResults';
-import type { Lang } from '../../src/shared/lang';
-import { listMeaning } from '../../src/shared/listMeaning';
-import type { FormView, RootView, VerbView, WordView } from '../../src/shared/types';
-import { verbMeaning } from '../../src/shared/verbMeaning';
-import { flatten } from '../helpers/flatten';
+import { TEXT } from '@/content/text';
+import App from '@/src/client/App';
+import BinyanBadge from '@/src/client/components/root/BinyanBadge';
+import EndingsTable from '@/src/client/components/verb/EndingsTable';
+import BreakdownView from '@/src/client/components/verb/BreakdownView';
+import RootNotes from '@/src/client/components/root/RootNotes';
+import VerbMeaning from '@/src/client/components/verb/VerbMeaning';
+import RootWords from '@/src/client/components/root/RootWords';
+import SearchBox from '@/src/client/components/common/SearchBox';
+import { DataLangProvider, LangProvider } from '@/src/client/lang';
+import { storeLang, storedLang } from '@/src/client/langChoice';
+import Home from '@/src/client/pages/Home';
+import RootPage, { RootNotFound } from '@/src/client/pages/RootPage';
+import SearchResults from '@/src/client/pages/SearchResults';
+import type { Lang } from '@/src/shared/lang';
+import { listMeaning } from '@/src/shared/listMeaning';
+import type { FormView, RootView, VerbView, WordView } from '@/src/shared/types';
+import { verbMeaning } from '@/src/shared/verbMeaning';
+import { flatten } from '@/test/helpers/flatten';
 
 const verb: VerbView = {
   id: 1, binyan: 'piel', voice: 'active', slug: '2-ledaber', lemma: 'לְדַבֵּר', translation: '§', activeLemma: null, activeTranslation: null,
@@ -140,8 +140,8 @@ describe('meaning lines', () => {
   });
   it('mark an English fallback as English and shorten it as English', () => {
     const hit = { key: 'דבר', root: 'ד־ב־ר', binyan: 'piel', verbId: 1, slug: 's', lemma: 'ל', translation: 'to speak', matched: { kind: 'translation' } } as const;
-    expect(inLang('uk', <SearchResults q="x" initialHits={[{ ...hit, english: true }]} />)).toContain('<div lang="en" class="leading-snug">speak</div>');
-    expect(inLang('uk', <SearchResults q="x" initialHits={[{ ...hit, translation: 'говорити' }]} />)).toContain('<div class="leading-snug">говорити</div>');
+    expect(inLang('uk', <SearchResults q="x" initialHits={[{ ...hit, english: true }]} />)).toContain('<p lang="en">speak</p>');
+    expect(inLang('uk', <SearchResults q="x" initialHits={[{ ...hit, translation: 'говорити' }]} />)).toContain('<p>говорити</p>');
   });
   it('strip "to" only in English', () => {
     expect(listMeaning('to write; to note')).toBe('write; note');

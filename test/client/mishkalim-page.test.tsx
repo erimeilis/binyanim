@@ -1,12 +1,12 @@
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { FAMILIES, SHAPES } from '../../content/shapes';
-import { TEXT } from '../../content/text';
-import App from '../../src/client/App';
-import { LangProvider } from '../../src/client/lang';
-import { MishkalimContent } from '../../src/client/pages/MishkalimPage';
-import type { Lang } from '../../src/shared/lang';
-import type { ShapeCounts } from '../../src/shared/types';
+import { FAMILIES, SHAPES } from '@/content/shapes';
+import { TEXT } from '@/content/text';
+import App from '@/src/client/App';
+import { LangProvider } from '@/src/client/lang';
+import { MishkalimContent } from '@/src/client/pages/MishkalimPage';
+import type { Lang } from '@/src/shared/lang';
+import type { ShapeCounts } from '@/src/shared/types';
 
 const esc = (s: string): string =>
   s.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#x27;' })[ch]!);

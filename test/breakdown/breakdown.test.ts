@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { breakDown, noteLicence, noteModels } from '../../src/breakdown/breakdown';
-import { rootRadicals } from '../../src/shared/hebrew';
-import type { Binyan, FormSlot, RootNote } from '../../src/shared/types';
-import { parsePealimPage } from '../../scripts/sync/pealim-page';
+import { breakDown, noteLicence, noteModels } from '@/src/breakdown/breakdown';
+import { rootRadicals } from '@/src/shared/hebrew';
+import type { Binyan, FormSlot, RootNote } from '@/src/shared/types';
+import { parsePealimPage } from '@/scripts/sync/pealim-page';
 
 const n = (s: string): string => s.normalize('NFC');
 

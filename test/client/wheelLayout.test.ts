@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { FAMILIES, SHAPES, shapeById } from '../../content/shapes';
-import { ringPath, wheelLayout, type WheelLabel } from '../../src/client/components/wheelLayout';
-import type { ShapeCounts } from '../../src/shared/types';
+import { FAMILIES, SHAPES, shapeById } from '@/content/shapes';
+import { ringPath, wheelLayout, type WheelLabel } from '@/src/client/components/diagrams/wheelLayout';
+import type { ShapeCounts } from '@/src/shared/types';
 
 /** The space a label takes: its Hebrew letters (points add no width) at 0.65 of the font size each, and 1.4 of it high for the points above and below. */
 const box = (l: WheelLabel) => {

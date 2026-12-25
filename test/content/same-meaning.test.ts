@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { VERB_MEANINGS } from '../../content/meanings/verbs';
-import { SAME_MEANING } from '../../content/same-meaning';
-import type { VerbRow } from '../../scripts/sync/build-rows';
-import { sameMeaningLines } from '../../scripts/sync/same-meaning';
-import { LANGS } from '../../src/shared/lang';
-import { senses, shareSense } from '../../src/shared/senses';
+import { VERB_MEANINGS } from '@/content/meanings/verbs';
+import { SAME_MEANING } from '@/content/same-meaning';
+import type { VerbRow } from '@/scripts/sync/build-rows';
+import { sameMeaningLines } from '@/scripts/sync/same-meaning';
+import { LANGS } from '@/src/shared/lang';
+import { senses, shareSense } from '@/src/shared/senses';
 
 const verbsOf = SAME_MEANING.flatMap((c) => c.verbs);
 /** Every text as [where, language, text]: a check that lists the wrong ones names each. */
@@ -36,7 +36,7 @@ describe('content/same-meaning', () => {
 
 describe('the sync check for shared meanings', () => {
   const verb = (slug: string, translation: string, uk: string, rootKey = 'אבד') =>
-    ({ slug, voice: 'active', rootKey, translation, meanings: { uk, ro: null } }) as VerbRow;
+    ({ ref: `${slug}:active`, slug, voice: 'active', rootKey, translation, meanings: { uk, ro: null } }) as VerbRow;
   it('compares senses without "to" and explanations', () => {
     expect([...senses('to skip, to omit (על (rare)); To hop', 'en')]).toEqual(['skip', 'omit', 'hop']);
     expect(shareSense('to roll (something)', 'to turn, to roll', 'en')).toBe(true);

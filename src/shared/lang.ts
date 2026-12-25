@@ -1,6 +1,10 @@
 /** The site's languages. `uk` is the code of Ukrainian (addresses, `<html lang>`); the switcher labels it UA. */
-export type Lang = 'en' | 'uk' | 'ro';
-export const LANGS: readonly Lang[] = ['en', 'uk', 'ro'];
+export type Lang = 'en' | OtherLang;
+/** The languages besides English: their addresses have a prefix, and their meanings come from content/meanings. */
+export const OTHER_LANGS = ['uk', 'ro'] as const;
+export type OtherLang = (typeof OTHER_LANGS)[number];
+export const LANGS: readonly Lang[] = ['en', ...OTHER_LANGS];
+export const isOtherLang = (v: string | null | undefined): v is OtherLang => OTHER_LANGS.some((l) => l === v);
 
 export const LANG_LABEL: Readonly<Record<Lang, string>> = { en: 'EN', uk: 'UA', ro: 'RO' };
 /** The flag shown for each language in the switcher's list; the header draws its own (Flag.tsx). */
@@ -11,9 +15,11 @@ export const LANG_NAME: Readonly<Record<Lang, string>> = { en: 'English', uk: 'Ð
 /** A language code from outside (a query parameter, storage); anything unknown is English. */
 export const parseLang = (v: string | null | undefined): Lang => LANGS.find((l) => l === v) ?? 'en';
 
+const PREFIX = new RegExp(`^/(${OTHER_LANGS.join('|')})(?=/|$)`);
+
 /** The language of a path and the path without its prefix, always with one leading slash (`//x` would name another host). English has no prefix, so `/en/â€¦` is an ordinary (unknown) path. */
 export function splitLang(pathname: string): { lang: Lang; path: string } {
-  const m = /^\/(uk|ro)(?=\/|$)/.exec(pathname);
+  const m = PREFIX.exec(pathname);
   const path = pathname.slice(m ? m[0].length : 0).replace(/^\/*/, '/');
   return { lang: m ? (m[1] as Lang) : 'en', path };
 }

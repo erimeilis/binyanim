@@ -1,4 +1,4 @@
-import type { Lang } from '../src/shared/lang';
+import type { Lang } from '@/src/shared/lang';
 
 /**
  * Why two or more verbs of one root have the same meaning: what separates them, or that nothing does.
@@ -3655,3 +3655,7 @@ export const SAME_MEANING: readonly SameMeaning[] = [
     ro: "Ambele sunt active și au un obiect: cel atacat. În acest sens înseamnă același lucru, deși לִתְקֹף este Pa'al, iar לְהַתְקִיף este Hif'il.",
   },
 ];
+
+/** The comment each verb has a part in, by the verb's name in `verbs`. */
+export const commentsByVerb = (comments = SAME_MEANING): Map<string, SameMeaning> =>
+  new Map(comments.flatMap((comment) => comment.verbs.map((ref) => [ref, comment])));

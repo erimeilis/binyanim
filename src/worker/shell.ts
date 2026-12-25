@@ -1,21 +1,16 @@
-import { TEXT } from '../../content/text';
-import { LANGS, type Lang } from '../shared/lang';
-import type { RootView } from '../shared/types';
-import { verbMeaning } from '../shared/verbMeaning';
+import { TEXT } from '@/content/text';
+import { LANGS, type Lang } from '@/src/shared/lang';
+import type { RootView } from '@/src/shared/types';
+import { verbMeaning } from '@/src/shared/verbMeaning';
 
 const DESCRIPTION_LIMIT = 300;
 
-const esc = (s: string): string =>
-  s.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
+const ENTITIES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const esc = (s: string): string => s.replace(/[&<>"']/g, (ch) => ENTITIES[ch] ?? ch);
 
 /** JSON that is safe inside an inline script: no `<`, and no raw U+2028/U+2029. */
 const scriptJson = (value: unknown): string =>
-  JSON.stringify(value)
-    .replace(/</g, '\\u003c')
-    .split(String.fromCharCode(0x2028))
-    .join('\\u2028')
-    .split(String.fromCharCode(0x2029))
-    .join('\\u2029');
+  JSON.stringify(value).replace(/[<\u2028\u2029]/g, (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`);
 
 function describe(root: RootView, lang: Lang): string {
   const plain = root.verbs
@@ -26,18 +21,13 @@ function describe(root: RootView, lang: Lang): string {
   return Array.from(plain).slice(0, DESCRIPTION_LIMIT).join('');
 }
 
-/** Insert `text` into `html` at `index` (no replacement patterns, unlike String.replace with a string). */
-const insertAt = (html: string, index: number, text: string): string => html.slice(0, index) + text + html.slice(index);
-
 /** The shell in a language: `<html lang>`. The English shell is index.html as built. */
 const inLanguage = (html: string, lang: Lang): string => (lang === 'en' ? html : html.replace(/<html(?: lang="[^"]*")?/, `<html lang="${lang}"`));
 
+// A function as the replacement: in a string, `$&` and the like would be patterns.
 const withTitle = (html: string, title: string): string => html.replace(/<title>[\s\S]*?<\/title>/, () => `<title>${esc(title)}</title>`);
 
-const intoHead = (html: string, tags: string): string => {
-  const head = html.indexOf('</head>');
-  return head === -1 ? html : insertAt(html, head, tags);
-};
+const intoHead = (html: string, tags: string): string => html.replace('</head>', (end) => tags + end);
 
 /** The shell of a page with no root data, in its language; an English one is unchanged. */
 export function localizeShell(shellHtml: string, lang: Lang, title: string): string {
@@ -46,31 +36,19 @@ export function localizeShell(shellHtml: string, lang: Lang, title: string): str
 }
 
 /**
- * Put one root's data and preview tags into the SPA shell. Pure string work so it runs in Node tests.
- * A null root returns the shell unchanged. `alternates` is the page's address in every language.
+ * Put one root's data and preview tags into the SPA shell. `addresses` is the page's address in every language. The data
+ * is there before the app starts: the app is a module script, which runs once the page is read.
  */
-export function injectRoot(
-  shellHtml: string, root: RootView | null, pageUrl: string, lang: Lang = 'en', alternates?: Readonly<Record<Lang, string>>,
-): string {
-  if (!root) return shellHtml;
+export function injectRoot(shellHtml: string, root: RootView, lang: Lang, addresses: Readonly<Record<Lang, string>>): string {
   const title = TEXT[lang].title.sharedRoot(root.root);
   const description = esc(describe(root, lang));
-  let html = withTitle(inLanguage(shellHtml, lang), title);
-
-  const meta = [
+  return intoHead(withTitle(inLanguage(shellHtml, lang), title), [
     `<meta name="description" content="${description}">`,
     `<meta property="og:title" content="${esc(title)}">`,
     `<meta property="og:description" content="${description}">`,
-    `<meta property="og:url" content="${esc(pageUrl)}">`,
+    `<meta property="og:url" content="${esc(addresses[lang])}">`,
     '<meta property="og:type" content="website">',
-    ...(alternates ? LANGS.map((l) => `<link rel="alternate" hreflang="${l}" href="${esc(alternates[l])}">`) : []),
-  ].join('');
-  html = intoHead(html, meta);
-
-  const data = `<script>window.__ROOT__=${scriptJson(root)}</script>`;
-  const body = html.indexOf('<body');
-  const script = body === -1 ? -1 : html.indexOf('<script', body);
-  const end = html.lastIndexOf('</body>');
-  const at = script !== -1 ? script : end !== -1 ? end : html.length;
-  return insertAt(html, at, data);
+    ...LANGS.map((l) => `<link rel="alternate" hreflang="${l}" href="${esc(addresses[l])}">`),
+    `<script>window.__ROOT__=${scriptJson(root)}</script>`,
+  ].join(''));
 }

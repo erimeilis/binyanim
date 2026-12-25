@@ -1,13 +1,16 @@
 import { readFileSync } from 'node:fs';
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
-import { isSingleSelect, PEALIM_CONFIG, wranglerArgs, wranglerExec, type D1Exec } from '../../scripts/sync/d1-exec';
-import { buildRows } from '../../scripts/sync/build-rows';
-import { parsePealimPage } from '../../scripts/sync/pealim-page';
-import { parseArgs, runSync, wantsHelp, type SyncDeps, type SyncOptions } from '../../scripts/sync/sync';
-import { getRoot } from '../../src/worker/queries';
-import { d1 } from '../helpers/d1';
-import { migrate } from '../helpers/migrate';
+import config from '@/cloudflare.config';
+import { batchStatements, cfArgs, cfExec, isSingleSelect, MAX_BATCH_BYTES, type D1Exec, type Db, type Target } from '@/scripts/sync/d1-exec';
+import { emitDataSql, emitSwapSql } from '@/scripts/sync/emit-sql';
+import { buildRows } from '@/scripts/sync/build-rows';
+import { parsePealimPage } from '@/scripts/sync/pealim-page';
+import { HttpError, type SyncDeps, type SyncOptions } from '@/scripts/sync/deps';
+import { readFlags, runSync } from '@/scripts/sync/sync';
+import { getRoot } from '@/src/worker/queries';
+import { d1 } from '@/test/helpers/d1';
+import { migrate } from '@/test/helpers/migrate';
 
 const entries: any[] = JSON.parse(readFileSync('test/fixtures/entries.json', 'utf8'));
 const fixture = (slug: string) => readFileSync(`test/fixtures/${slug}.html`, 'utf8');
@@ -18,14 +21,14 @@ const pageOf = (url: string): string => {
   if (verb) return fixture(verb.slug);
   return fixture(`word-${words.find((w) => url.includes(w.slug))!.slug}`);
 };
-const httpError = (status: number) => Object.assign(new Error(`status ${status}`), { status });
+const httpError = (status: number) => new HttpError('u', status);
 
 /**
- * Which data-file runs fail, counted over every run of the setup: `at` fails that one run, `from` that run and every
- * later one; with `applied` the file is written first and only its answer is lost.
+ * Which data-batch runs fail, counted over every run of the setup: `at` fails that one run, `from` that run and every
+ * later one; with `applied` the batch is written first and only its answer is lost.
  */
-interface FailFile { at: number | null; from?: number; applied?: boolean }
-interface Setup { db: Database.Database; deps: SyncDeps; fetched: string[]; pealimSql: string[]; sleeps: number[]; files: string[]; failFile: FailFile }
+interface FailBatch { at: number | null; from?: number; applied?: boolean }
+interface Setup { db: Database.Database; deps: SyncDeps; fetched: string[]; pealimSql: string[]; sleeps: number[]; batches: (readonly string[])[]; failBatch: FailBatch }
 
 function setup(opts: { fetchPage?: (url: string, n: number) => Promise<string>; entries?: any[]; words?: any[] } = {}): Setup {
   const rows = opts.entries ?? entries;
@@ -34,34 +37,34 @@ function setup(opts: { fetchPage?: (url: string, n: number) => Promise<string>; 
   migrate(db);
   const pealimSql: string[] = [];
   const pealim: D1Exec = {
-    async query<T>(_db: string, sql: string) {
+    async query<T>(sql: string) {
       pealimSql.push(sql);
       const m = sql.match(/LIMIT (\d+) OFFSET (\d+)/);
       const [limit, offset] = [Number(m![1]), Number(m![2])];
       if (sql.includes('is_verb = 0')) {
         return wordRows.slice(offset, offset + limit).map((w) => ({
-          slug: w.slug, root: w.root, lemma: w.lemma, translation: w.translation, source_url: w.sourceUrl, kind: w.kind,
+          slug: w.slug, root: w.root, lemma: w.lemma, translation: w.translation, sourceUrl: w.sourceUrl, kind: w.kind,
         })) as T[];
       }
       return rows.slice(offset, offset + limit).map((e) => ({
-        slug: e.slug, root: e.root, translation: e.translation, source_url: e.sourceUrl, data: JSON.stringify(e.data),
+        slug: e.slug, root: e.root, translation: e.translation, sourceUrl: e.sourceUrl, data: JSON.stringify(e.data),
       })) as T[];
     },
-    async execFile() { throw new Error('pealim must never be written'); },
+    async batch() { throw new Error('pealim must never be written'); },
   };
-  const files: string[] = [];
-  const failFile: FailFile = { at: null };
+  const batches: (readonly string[])[] = [];
+  const failBatch: FailBatch = { at: null };
   const binyanim: D1Exec = {
-    async query<T>(_db: string, sql: string) {
+    async query<T>(sql: string) {
       const stmt = db.prepare(sql);
       return (stmt.reader ? stmt.all() : (stmt.run(), [])) as T[];
     },
-    async execFile(_db: string, file: string) {
-      files.push(file);
-      const fails = (failFile.at !== null && files.length === failFile.at) || (failFile.from !== undefined && files.length >= failFile.from);
-      if (fails && !failFile.applied) throw new Error('wrangler failed');
-      db.exec(readFileSync(file, 'utf8'));
-      if (fails) throw new Error('wrangler failed');
+    async batch(statements) {
+      batches.push(statements);
+      const fails = (failBatch.at !== null && batches.length === failBatch.at) || (failBatch.from !== undefined && batches.length >= failBatch.from);
+      if (fails && !failBatch.applied) throw new Error('cf failed');
+      db.exec(statements.join(';\n'));
+      if (fails) throw new Error('cf failed');
     },
   };
   const fetched: string[] = [];
@@ -76,7 +79,7 @@ function setup(opts: { fetchPage?: (url: string, n: number) => Promise<string>; 
     now: () => 1_700_000_000_000,
     log() {},
   };
-  return { db, deps, fetched, pealimSql, sleeps, files, failFile };
+  return { db, deps, fetched, pealimSql, sleeps, batches, failBatch };
 }
 const opts: SyncOptions = { delayMs: 0, limit: null, dryRun: false };
 const active = (db: Database.Database) => (db.prepare("SELECT value FROM meta WHERE key='active_version'").get() as any)?.value;
@@ -152,57 +155,57 @@ describe('runSync', () => {
     expect(count(db, 'SELECT COUNT(*) c FROM pealim_pages')).toBe(4);
   });
 
-  it('a data file that keeps failing in run 2 leaves version 1 active and intact, and never runs the swap', async () => {
+  it('a data batch that keeps failing in run 2 leaves version 1 active and intact, and never runs the swap', async () => {
     const s = setup();
-    await runSync(s.deps, { ...opts, maxStatementsPerFile: 100 });
+    await runSync(s.deps, { ...opts, maxBatchBytes: 20_000 });
     const v1Forms = count(s.db, 'SELECT COUNT(*) c FROM forms WHERE version = 1');
     const v1Verbs = count(s.db, 'SELECT COUNT(*) c FROM verbs WHERE version = 1');
-    const before = s.files.length;
+    const before = s.batches.length;
     expect(before).toBeGreaterThan(2);
-    s.failFile.from = before + 2;
-    await expect(runSync(s.deps, { ...opts, maxStatementsPerFile: 100 })).rejects.toThrow('wrangler failed');
+    s.failBatch.from = before + 2;
+    await expect(runSync(s.deps, { ...opts, maxBatchBytes: 20_000 })).rejects.toThrow('cf failed');
     expect(active(s.db)).toBe('1');
     expect(count(s.db, 'SELECT COUNT(*) c FROM forms WHERE version = 1')).toBe(v1Forms);
     expect(count(s.db, 'SELECT COUNT(*) c FROM verbs WHERE version = 1')).toBe(v1Verbs);
-    // The first file once, then the second one six times: the same file every time, never a later one.
-    expect(s.files.length).toBe(before + 7);
-    expect(new Set(s.files.slice(before + 1)).size).toBe(1);
-    expect(readFileSync(s.files[before + 1], 'utf8')).not.toContain('active_version');
+    // The first batch once, then the second one six times: the same batch every time, never a later one.
+    expect(s.batches.length).toBe(before + 7);
+    expect(new Set(s.batches.slice(before + 1)).size).toBe(1);
+    expect(s.batches[before + 1].join()).not.toContain('active_version');
     expect(s.sleeps.filter((ms) => ms > 0)).toEqual([5000, 10000, 20000, 40000, 80000]);
   });
 
-  it('a data file that fails once is run again, and the sync goes on from it', async () => {
+  it('a data batch that fails once is run again, and the sync goes on from it', async () => {
     const s = setup();
     const log: string[] = [];
     s.deps.log = (line) => { log.push(line); };
-    s.failFile.at = 2;
-    const { version } = await runSync(s.deps, { ...opts, maxStatementsPerFile: 100 });
+    s.failBatch.at = 2;
+    const { version } = await runSync(s.deps, { ...opts, maxBatchBytes: 20_000 });
     expect(version).toBe(1);
     expect(active(s.db)).toBe('1');
-    // Every file once, the second one twice.
-    expect(s.files.length).toBe(new Set(s.files).size + 1);
-    expect(s.files[2]).toBe(s.files[1]);
-    // The pauses between page fetches are 0 here; what is left is the wait before the second run of the file.
+    // Every batch once, the second one twice.
+    expect(s.batches.length).toBe(new Set(s.batches).size + 1);
+    expect(s.batches[2]).toBe(s.batches[1]);
+    // The pauses between page fetches are 0 here; what is left is the wait before the second run of the batch.
     expect(s.sleeps.filter((ms) => ms > 0)).toEqual([5000]);
-    expect(log.some((l) => /0001\.sql.*attempt 1.*wrangler failed/.test(l))).toBe(true);
+    expect(log.some((l) => /batch 2 of \d+ failed \(attempt 1.*cf failed/.test(l))).toBe(true);
 
     const whole = setup();
-    await runSync(whole.deps, { ...opts, maxStatementsPerFile: 100 });
+    await runSync(whole.deps, { ...opts, maxBatchBytes: 20_000 });
     for (const table of ['roots', 'verbs', 'forms', 'words']) {
       expect(count(s.db, `SELECT COUNT(*) c FROM ${table}`)).toBe(count(whole.db, `SELECT COUNT(*) c FROM ${table}`));
     }
   });
 
-  it('a data file that was written while its answer was lost is run again without harm', async () => {
+  it('a data batch that was written while its answer was lost is run again without harm', async () => {
     for (const at of [1, 3]) {
       const s = setup();
-      s.failFile.at = at;
-      s.failFile.applied = true;
-      const { version } = await runSync(s.deps, { ...opts, maxStatementsPerFile: 100 });
+      s.failBatch.at = at;
+      s.failBatch.applied = true;
+      const { version } = await runSync(s.deps, { ...opts, maxBatchBytes: 20_000 });
       expect(version).toBe(1);
       expect(active(s.db)).toBe('1');
       const whole = setup();
-      await runSync(whole.deps, { ...opts, maxStatementsPerFile: 100 });
+      await runSync(whole.deps, { ...opts, maxBatchBytes: 20_000 });
       for (const table of ['roots', 'verbs', 'forms', 'words']) {
         expect(count(s.db, `SELECT COUNT(*) c FROM ${table}`)).toBe(count(whole.db, `SELECT COUNT(*) c FROM ${table}`));
       }
@@ -211,13 +214,13 @@ describe('runSync', () => {
 
   it('every run takes a version of its own, also after a run that never published', async () => {
     const s = setup();
-    s.failFile.from = 2;
-    await expect(runSync(s.deps, { ...opts, maxStatementsPerFile: 100 })).rejects.toThrow('wrangler failed');
+    s.failBatch.from = 2;
+    await expect(runSync(s.deps, { ...opts, maxBatchBytes: 20_000 })).rejects.toThrow('cf failed');
     expect(active(s.db)).toBeUndefined();
     expect(count(s.db, 'SELECT COUNT(*) c FROM roots WHERE version = 1')).toBeGreaterThan(0);
-    s.failFile.from = undefined;
+    s.failBatch.from = undefined;
     // The failed run's rows of version 1 are never written again: the next run loads version 2 and clears them.
-    const { version } = await runSync(s.deps, { ...opts, maxStatementsPerFile: 100 });
+    const { version } = await runSync(s.deps, { ...opts, maxBatchBytes: 20_000 });
     expect(version).toBe(2);
     expect(active(s.db)).toBe('2');
     expect(count(s.db, 'SELECT COUNT(*) c FROM roots WHERE version = 1')).toBe(0);
@@ -227,12 +230,12 @@ describe('runSync', () => {
   it('fails when another sync published a newer version before its swap, and leaves that version as it is', async () => {
     const s = setup();
     await runSync(s.deps, opts);
-    const run = s.deps.binyanim.execFile.bind(s.deps.binyanim);
-    s.deps.binyanim.execFile = async (dbName, file) => {
-      if (readFileSync(file, 'utf8').includes('active_version')) {
+    const run = s.deps.binyanim.batch.bind(s.deps.binyanim);
+    s.deps.binyanim.batch = async (statements) => {
+      if (statements.join().includes('active_version')) {
         s.db.exec("UPDATE roots SET version = 9 WHERE version = 1; UPDATE verbs SET version = 9 WHERE version = 1; UPDATE meta SET value = '9' WHERE key = 'active_version'");
       }
-      await run(dbName, file);
+      await run(statements);
     };
     const verbs = count(s.db, 'SELECT COUNT(*) c FROM verbs WHERE version = 1');
     await expect(runSync(s.deps, opts)).rejects.toThrow('version 2 is not the active one: version 9 is');
@@ -244,8 +247,8 @@ describe('runSync', () => {
   it('the swap file is run again too when it fails once', async () => {
     const s = setup();
     await runSync(s.deps, opts);
-    const perRun = s.files.length;
-    s.failFile.at = perRun * 2;
+    const perRun = s.batches.length;
+    s.failBatch.at = perRun * 2;
     const { version } = await runSync(s.deps, opts);
     expect(version).toBe(2);
     expect(active(s.db)).toBe('2');
@@ -367,9 +370,9 @@ describe('runSync', () => {
     const { db, deps, sleeps } = setup({ words: [] });
     const real = deps.binyanim.query.bind(deps.binyanim);
     let failed = false;
-    deps.binyanim.query = (async (name: string, sql: string) => {
+    deps.binyanim.query = (async (sql) => {
       if (!failed && sql.startsWith('INSERT OR REPLACE INTO pealim_pages')) { failed = true; throw new Error('fetch failed'); }
-      return real(name, sql);
+      return real(sql);
     }) as typeof deps.binyanim.query;
     const { version } = await runSync(deps, { ...opts, limit: 1 });
     expect(version).toBe(1);
@@ -389,7 +392,7 @@ describe('runSync', () => {
 
   it('gives up after 6 attempts on 503', async () => {
     const { deps, fetched, sleeps } = setup({ fetchPage: async () => { throw httpError(503); } });
-    await expect(runSync(deps, { ...opts, limit: 1 })).rejects.toThrow('status 503');
+    await expect(runSync(deps, { ...opts, limit: 1 })).rejects.toThrow('returned 503');
     expect(fetched).toHaveLength(6);
     expect(sleeps).toEqual([5000, 10000, 20000, 40000, 80000]);
   });
@@ -460,16 +463,20 @@ describe('runSync', () => {
   });
 });
 
-describe('wranglerExec read-only guard', () => {
-  const recorder = () => {
-    const calls: { cmd: string; args: string[] }[] = [];
-    const run = async (cmd: string, args: string[]) => {
-      calls.push({ cmd, args });
-      return { stdout: JSON.stringify([{ results: [{ n: 1 }], success: true }]) };
-    };
-    return { calls, ex: wranglerExec('remote', { readOnly: true, config: PEALIM_CONFIG, run }) };
-  };
+/** One `cf d1 raw` result, as cf prints it. */
+const rawResult = (columns: string[], rows: unknown[][]) => ({ success: true, results: { columns, rows } });
 
+/** A cfExec whose runs are recorded and answered with `results`. */
+const recorder = (db: Db, target: Target, results: unknown = [rawResult(['n'], [[1]])]) => {
+  const calls: { cmd: string; args: string[] }[] = [];
+  const run = async (cmd: string, args: string[]) => {
+    calls.push({ cmd, args });
+    return { stdout: JSON.stringify(args.includes('list') ? [{ name: 'pealim-copy', uuid: 'other-id' }, { name: 'pealim', uuid: 'pealim-id' }] : results) };
+  };
+  return { calls, ex: cfExec(db, target, run) };
+};
+
+describe('cfExec read-only guard', () => {
   it.each([
     'DELETE FROM entries',
     '  update entries set x = 1',
@@ -479,115 +486,155 @@ describe('wranglerExec read-only guard', () => {
     'SELECT 1 /* x */',
     'SELECT 1;;',
   ])('refuses %j without running anything', async (sql) => {
-    const { calls, ex } = recorder();
-    await expect(ex.query('pealim', sql)).rejects.toThrow(/SELECT/);
+    const { calls, ex } = recorder('pealim', 'remote');
+    await expect(ex.query(sql)).rejects.toThrow(/SELECT/);
     expect(calls).toHaveLength(0);
   });
 
-  it('refuses files without running anything', async () => {
-    const { calls, ex } = recorder();
-    await expect(ex.execFile('pealim', '/tmp/x.sql')).rejects.toThrow(/read-only/);
+  it('refuses batches without running anything', async () => {
+    const { calls, ex } = recorder('pealim', 'remote');
+    await expect(ex.batch(['SELECT 1'])).rejects.toThrow(/read only/);
     expect(calls).toHaveLength(0);
   });
 
   it.each(['SELECT 1;', '  select * from entries'])('allows %j and runs the right argv', async (sql) => {
-    const { calls, ex } = recorder();
-    expect(await ex.query('pealim', sql)).toEqual([{ n: 1 }]);
-    expect(calls).toEqual([{ cmd: 'npx', args: wranglerArgs('remote', 'pealim', { command: sql }, PEALIM_CONFIG) }]);
+    const { calls, ex } = recorder('pealim', 'remote');
+    expect(await ex.query(sql)).toEqual([{ n: 1 }]);
+    // The id is looked up by the exact name, once.
+    await ex.query(sql);
+    const read = { cmd: 'npx', args: cfArgs('remote', 'pealim-id', { sql }) };
+    expect(calls).toEqual([{ cmd: 'npx', args: ['cf', 'd1', 'list', '--name', 'pealim'] }, read, read]);
   });
 });
 
-describe('wranglerExec failures carry wrangler output', () => {
-  const failing = (extra: { stdout?: string; stderr?: string; code?: number; signal?: string; killed?: boolean }) => async (): Promise<{ stdout: string }> => {
-    throw Object.assign(new Error('Command failed: npx wrangler d1 execute pealim'), extra);
+describe('cfExec results', () => {
+  it('says so when the account has no such database', async () => {
+    const ex = cfExec('pealim', 'remote', async () => ({ stdout: '[]' }));
+    await expect(ex.query('SELECT 1')).rejects.toThrow('there is no database pealim');
+  });
+
+  it('turns the columns and rows of the last statement into objects', async () => {
+    const { ex } = recorder('binyanim', 'local', [rawResult(['a'], [[0]]), rawResult(['slug', 'plural'], [['x', null], ['y', 'ב']])]);
+    expect(await ex.query('SELECT 0; SELECT slug, plural FROM words')).toEqual([{ slug: 'x', plural: null }, { slug: 'y', plural: 'ב' }]);
+  });
+
+  it.each([[[]], [{}], [[{ success: false }]]])('fails on the answer %j', async (answer) => {
+    const { ex } = recorder('binyanim', 'local', answer);
+    await expect(ex.query('SELECT 1')).rejects.toThrow(/cf d1 raw binyanim \(local\) failed/);
+  });
+
+  it('fails on output that is not JSON', async () => {
+    const ex = cfExec('binyanim', 'local', async () => ({ stdout: 'hello' }));
+    await expect(ex.query('SELECT 1')).rejects.toThrow(/not JSON: hello/);
+  });
+});
+
+describe('cfExec batches', () => {
+  const inserts = (n: number): string[] => Array.from({ length: n }, (_, i) => `INSERT INTO t VALUES (${i}, 'it''s; ${'א'.repeat(100)}')`);
+
+  it('sends every statement once, in order, in batches that fit one argument', async () => {
+    const statements = inserts(1000);
+    const { calls, ex } = recorder('binyanim', 'local');
+    for (const batch of batchStatements(statements)) await ex.batch(batch);
+    expect(calls.length).toBeGreaterThan(1);
+    const batches = calls.map(({ args }) => args[args.indexOf('--batch') + 1]);
+    for (const b of batches) expect(Buffer.byteLength(b)).toBeLessThanOrEqual(MAX_BATCH_BYTES);
+    expect(batches.flatMap((b) => (JSON.parse(b) as { sql: string }[]).map((s) => s.sql))).toEqual(statements);
+  });
+
+  it('gives a statement longer than a batch its own one', () => {
+    expect(batchStatements(['a', 'b'.repeat(50), 'c'], 40)).toEqual([['a'], ['b'.repeat(50)], ['c']]);
+  });
+
+  it('gets one statement at a time from the sync', () => {
+    const db = new Database(':memory:');
+    migrate(db);
+    const pages = new Map(entries.map((e) => [e.slug, parsePealimPage(readFileSync(`test/fixtures/${e.slug}.html`, 'utf8'))]));
+    const result = buildRows(entries, pages);
+    // prepare() refuses a text that holds more than one statement.
+    for (const sql of [...emitDataSql(result, 1), ...emitSwapSql(1)]) db.prepare(sql).run();
+    expect(db.prepare('SELECT count(*) AS n FROM forms').get()).toEqual({ n: result.forms.length });
+    expect(db.prepare("SELECT value FROM meta WHERE key = 'active_version'").get()).toEqual({ value: '1' });
+  });
+});
+
+describe('cfExec failures', () => {
+  const failing = (extra: { stdout?: string; stderr?: string; code?: number | string; signal?: string; killed?: boolean }) => async (): Promise<{ stdout: string }> => {
+    throw Object.assign(new Error('Command failed: npx cf d1 raw'), extra);
   };
+  const failure = async (ex: D1Exec): Promise<Error> => (await ex.query('SELECT 1').catch((e: Error) => e)) as Error;
 
-  it('uses error.text and notes from the JSON on stdout (query)', async () => {
-    const stdout = JSON.stringify({ error: { text: 'A request to the Cloudflare API failed.', notes: [{ text: 'The given account is not valid or is not authorized to access this service [code: 7403]' }], kind: 'error', code: 7403 } });
-    const ex = wranglerExec('remote', { readOnly: true, run: failing({ stdout }) });
-    const err = await ex.query('pealim', 'SELECT 1').catch((e: Error) => e);
-    expect(err).toBeInstanceOf(Error);
-    expect((err as Error).message).toContain('Command failed');
-    expect((err as Error).message).toContain('7403');
-    expect((err as Error).message).toContain('not authorized');
-    expect((err as Error).cause).toBeInstanceOf(Error);
-  });
-
-  it('uses the same detail for execFile', async () => {
-    const stdout = JSON.stringify({ error: { text: 'x', notes: [{ text: 'not authorized [code: 7403]' }] } });
-    const ex = wranglerExec('remote', { run: failing({ stdout }) });
-    await expect(ex.execFile('binyanim', 'f.sql')).rejects.toThrow(/7403/);
-  });
-
-  it('appends plain stderr text', async () => {
-    const ex = wranglerExec('local', { run: failing({ stderr: 'no such table: entries\n' }) });
-    await expect(ex.query('pealim', 'SELECT 1')).rejects.toThrow(/Command failed[\s\S]*no such table: entries/);
-  });
-
-  it('reports exit code and no output when wrangler printed nothing', async () => {
-    const ex = wranglerExec('local', { run: failing({ stdout: '', stderr: '', code: 1 }) });
-    const err = (await ex.query('binyanim', 'INSERT INTO t VALUES (1)').catch((e: Error) => e)) as Error;
-    expect(err.message).toContain('exit code 1');
-    expect(err.message).toContain('no output from wrangler');
+  it("gives cf's own message and code", async () => {
+    const stderr = '\n' + JSON.stringify({ error: { kind: 'api', message: 'Authentication error', status: 401, errors: [{ code: 10000, message: 'Authentication error' }], messages: [] } }) + '\n';
+    const err = await failure(cfExec('binyanim', 'remote', failing({ stderr, stdout: '', code: 1 })));
+    expect(err.message).toBe('cf d1 raw binyanim (remote) failed: Authentication error [code: 10000] (exit code 1)');
     expect(err.cause).toBeInstanceOf(Error);
   });
 
+  it('gives the same detail for a batch', async () => {
+    const stderr = JSON.stringify({ error: { message: 'not authorized', errors: [{ code: 7403 }] } });
+    await expect(cfExec('binyanim', 'remote', failing({ stderr, code: 1 })).batch(['SELECT 1'])).rejects.toThrow(/not authorized \[code: 7403\]/);
+  });
+
+  it('gives plain output when there is no error JSON', async () => {
+    expect((await failure(cfExec('binyanim', 'local', failing({ stderr: 'no such table: entries\n', code: 1 })))).message).toContain('no such table: entries (exit code 1)');
+  });
+
+  it('reports the exit code when cf printed nothing', async () => {
+    expect((await failure(cfExec('binyanim', 'local', failing({ stdout: '', stderr: '', code: 1 })))).message).toContain('no output from cf (exit code 1)');
+  });
+
   it('reports signal and killed', async () => {
-    const ex = wranglerExec('local', { run: failing({ signal: 'SIGKILL', killed: true }) });
-    const err = (await ex.execFile('binyanim', 'f.sql').catch((e: Error) => e)) as Error;
-    expect(err.message).toContain('SIGKILL');
-    expect(err.message).toContain('killed');
+    expect((await failure(cfExec('binyanim', 'local', failing({ signal: 'SIGKILL', killed: true })))).message).toContain('(signal SIGKILL, killed)');
   });
 
-  it('does not repeat stderr that Node already put in its message', async () => {
-    const run = async (): Promise<{ stdout: string }> => {
-      throw Object.assign(new Error('Command failed: npx wrangler\nno such table: entries'), { stderr: 'no such table: entries\n', stdout: '', code: 1 });
-    };
-    const ex = wranglerExec('local', { run });
-    const err = (await ex.query('binyanim', 'SELECT 1').catch((e: Error) => e)) as Error;
-    expect(err.message.split('no such table: entries')).toHaveLength(2);
-    expect(err.message).toContain('exit code 1');
+  it("gives Node's reason when cf could not start", async () => {
+    const run = async (): Promise<{ stdout: string }> => { throw Object.assign(new Error('spawn npx ENOENT'), { code: 'ENOENT' }); };
+    expect((await failure(cfExec('binyanim', 'local', run))).message).toContain('spawn npx ENOENT');
   });
 });
 
-describe('wranglerArgs', () => {
-  it('builds the pealim read command with --config and --remote', () => {
-    const argv = wranglerArgs('remote', 'pealim', { command: 'SELECT 1' }, PEALIM_CONFIG);
-    expect(PEALIM_CONFIG).toBe('scripts/sync/pealim.wrangler.jsonc');
-    expect(argv).toEqual(['wrangler', 'd1', 'execute', 'pealim', '--remote', '--config', 'scripts/sync/pealim.wrangler.jsonc', '--json', '--command', 'SELECT 1']);
+describe('cfArgs', () => {
+  it('names the database by its id, remote unless --local is given', () => {
+    expect(cfArgs('remote', 'an-id', { sql: 'SELECT 1' })).toEqual(['cf', 'd1', 'raw', 'an-id', '--sql', 'SELECT 1']);
+    expect(cfArgs('local', 'an-id', { batch: ['SELECT 1', 'SELECT 2'] })).toEqual(['cf', 'd1', 'raw', 'an-id', '--local', '--batch', '[{"sql":"SELECT 1"},{"sql":"SELECT 2"}]']);
   });
-  it('uses no --config for the project database', () => {
-    expect(wranglerArgs('local', 'binyanim', { file: 'a.sql' })).toEqual(['wrangler', 'd1', 'execute', 'binyanim', '--local', '-y', '--file', 'a.sql']);
+
+  it('uses the database id of the Worker, as the migration scripts do', async () => {
+    const id = config.worker.env.DB.id!;
+    const { calls, ex } = recorder('binyanim', 'local');
+    await ex.query('SELECT 1');
+    expect(calls).toEqual([{ cmd: 'npx', args: cfArgs('local', id, { sql: 'SELECT 1' }) }]);
+    const { scripts } = JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> };
+    expect(scripts['db:migrate:local']).toBe(`cf d1 migrations apply ${id} --local`);
+    expect(scripts['db:migrate:remote']).toBe(`cf d1 migrations apply ${id}`);
   });
 });
 
-describe('parseArgs', () => {
+describe('readFlags', () => {
   it('parses flags', () => {
-    expect(parseArgs(['--target=local', '--delay=10', '--limit=3', '--dry-run'])).toEqual({ target: 'local', delayMs: 10, limit: 3, dryRun: true });
-    expect(parseArgs(['--target=remote'])).toEqual({ target: 'remote', delayMs: 3000, limit: null, dryRun: false });
-    expect(parseArgs(['--target=remote', '--limit=3', '--dry-run'])).toMatchObject({ limit: 3, dryRun: true });
+    expect(readFlags(['--target=local', '--delay=10', '--limit=3', '--dry-run'])).toEqual({ target: 'local', delayMs: 10, limit: 3, dryRun: true });
+    expect(readFlags(['--target=remote'])).toEqual({ target: 'remote', delayMs: 3000, limit: null, dryRun: false });
+    expect(readFlags(['--target=remote', '--limit=3', '--dry-run'])).toMatchObject({ limit: 3, dryRun: true });
   });
   it('rejects bad input', () => {
-    expect(() => parseArgs([])).toThrow(/--target/);
-    expect(() => parseArgs(['--target=local', '--delay=abc'])).toThrow(/--delay must be a number/);
-    expect(() => parseArgs(['--target=local', '--delay=-1'])).toThrow(/--delay must be a non-negative integer/);
-    expect(() => parseArgs(['--target=local', '--limit='])).toThrow(/--limit requires a value/);
-    expect(() => parseArgs(['--target=local', '--dryrun'])).toThrow(/unknown flag --dryrun/);
-    for (const bad of ['0', '-1', '2.5']) expect(() => parseArgs(['--target=local', `--limit=${bad}`])).toThrow(/--limit must be a positive integer/);
-    expect(() => parseArgs(['--target=remote', '--limit=2'])).toThrow(/needs --dry-run/);
+    expect(() => readFlags([])).toThrow(/--target/);
+    expect(() => readFlags(['--target=local', '--delay=abc'])).toThrow(/--delay must be a whole number/);
+    expect(() => readFlags(['--target=local', '--delay=-1'])).toThrow(/--delay must be a whole number, 0 or more/);
+    expect(() => readFlags(['--target=local', '--limit='])).toThrow(/--limit must be a whole number/);
+    expect(() => readFlags(['--target=local', '--dryrun'])).toThrow(/Unknown option '--dryrun'/);
+    for (const bad of ['0', '-1', '2.5']) expect(() => readFlags(['--target=local', `--limit=${bad}`])).toThrow(/--limit must be a whole number, 1 or more/);
+    expect(() => readFlags(['--target=remote', '--limit=2'])).toThrow(/needs --dry-run/);
   });
 });
 
-describe('wantsHelp', () => {
-  it('treats --help in any form as help, so the sync never runs', () => {
-    expect(wantsHelp(['--help'])).toBe(true);
-    expect(wantsHelp(['--help=x'])).toBe(true);
-    expect(wantsHelp(['--target=local', '--help='])).toBe(true);
-    expect(wantsHelp(['--target=local', '--help=x'])).toBe(true);
+describe('--help', () => {
+  it('gives no flags to run with, whatever else is there', () => {
+    expect(readFlags(['--help'])).toBeNull();
+    expect(readFlags(['--target=local', '--help'])).toBeNull();
   });
-  it('is false without --help', () => {
-    expect(wantsHelp([])).toBe(false);
-    expect(wantsHelp(['--target=local', '--dry-run'])).toBe(false);
-    expect(wantsHelp(['--helper'])).toBe(false);
+  it('is refused with a value, so the sync never runs', () => {
+    expect(() => readFlags(['--target=local', '--help=x'])).toThrow(/--help/);
+    expect(() => readFlags(['--target=local', '--help='])).toThrow(/--help/);
   });
 });

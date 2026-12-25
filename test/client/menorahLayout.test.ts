@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { menorahLayout } from '../../src/client/components/menorahLayout';
+import { menorahLayout } from '@/src/client/components/diagrams/menorahLayout';
 
 describe('menorahLayout', () => {
   const arms = menorahLayout(700);
@@ -23,12 +23,7 @@ describe('menorahLayout', () => {
   });
   it('assigns zones from arm order', () => {
     expect(arms.slice(0, 3).every((a) => a.zone === 'passive')).toBe(true);
+    expect(arms[3].zone).toBe('middle');
     expect(arms.slice(4).every((a) => a.zone === 'active')).toBe(true);
   });
-});
-
-it('Hitpa\'el is the stem arm and keeps the zone the type allows', () => {
-  const h = menorahLayout(700).find((a) => a.binyan === 'hitpael')!;
-  expect(h.arc).toBe('stem');
-  expect(['passive', 'active']).toContain(h.zone);
 });

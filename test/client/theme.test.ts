@@ -1,8 +1,8 @@
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import ThemeSwitch from '../../src/client/components/ThemeSwitch';
-import { applyTheme, otherTheme, resolveTheme, THEME_COLOR } from '../../src/client/theme';
+import ThemeSwitch from '@/src/client/components/layout/ThemeSwitch';
+import { applyTheme, otherTheme, resolveTheme, THEME_COLOR } from '@/src/client/theme';
 
 describe('applyTheme', () => {
   it('sets the dark class and the browser chrome colour from the resolved theme, not the OS', () => {

@@ -1,4 +1,4 @@
-import { TEXT } from '../../content/text';
+import { TEXT } from '@/content/text';
 import type { Lang } from './lang';
 import type { VerbView } from './types';
 

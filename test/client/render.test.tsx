@@ -1,18 +1,18 @@
 import { readFileSync } from 'node:fs';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import App from '../../src/client/App';
-import BinyanBadge, { WARMTH } from '../../src/client/components/BinyanBadge';
-import EndingsTable from '../../src/client/components/EndingsTable';
-import Footer from '../../src/client/components/Footer';
-import SearchBox from '../../src/client/components/SearchBox';
-import Home from '../../src/client/pages/Home';
-import { BINYANIM } from '../../content/binyanim';
-import { TEXT } from '../../content/text';
-import WordCard from '../../src/client/components/WordCard';
-import { LangProvider } from '../../src/client/lang';
-import type { Lang } from '../../src/shared/lang';
-import type { WordView } from '../../src/shared/types';
+import App from '@/src/client/App';
+import BinyanBadge, { WARMTH } from '@/src/client/components/root/BinyanBadge';
+import EndingsTable from '@/src/client/components/verb/EndingsTable';
+import Footer from '@/src/client/components/layout/Footer';
+import SearchBox from '@/src/client/components/common/SearchBox';
+import Home from '@/src/client/pages/Home';
+import { BINYANIM } from '@/content/binyanim';
+import { TEXT } from '@/content/text';
+import WordCard from '@/src/client/components/root/WordCard';
+import { LangProvider } from '@/src/client/lang';
+import type { Lang } from '@/src/shared/lang';
+import type { WordView } from '@/src/shared/types';
 
 describe('render', () => {
   it('EndingsTable shows one tense tab at a time, Present first, with person labels', () => {
@@ -103,7 +103,7 @@ describe('render', () => {
       expect(order[0]).toBeGreaterThan(-1);
       // A phone opens the header field with a button; Home has its own field on the page instead, hidden once the header shows one.
       expect(header.includes('aria-label="Search" aria-expanded')).toBe(pathname !== '/');
-      expect(/<main[^>]*>.*?<div class="md:hidden"><form/s.test(html)).toBe(pathname === '/');
+      expect(/<main[^>]*>.*?<div class="md:hidden"><search/s.test(html)).toBe(pathname === '/');
     } finally {
       vi.unstubAllGlobals();
     }

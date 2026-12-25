@@ -1,31 +1,24 @@
 const MAQAF = '־';
 const FINAL_TO_REGULAR: Record<string, string> = {
-  'ך': 'כ', // ך -> כ
-  'ם': 'מ', // ם -> מ
-  'ן': 'נ', // ן -> נ
-  'ף': 'פ', // ף -> פ
-  'ץ': 'צ', // ץ -> צ
+  'ך': 'כ',
+  'ם': 'מ',
+  'ן': 'נ',
+  'ף': 'פ',
+  'ץ': 'צ',
 };
 
-const isLetter = (c: string): boolean => c >= 'א' && c <= 'ת';
-const isMark = (c: string): boolean => c >= '֑' && c <= 'ׇ' && c !== MAQAF;
-const isShinSinDot = (c: string): boolean => c === 'ׁ' || c === 'ׂ';
+export const nfc = (s: string): string => s.normalize('NFC');
 
-const mapFinals = (s: string): string => s.replace(/[ךםןףץ]/g, (c) => FINAL_TO_REGULAR[c]);
+const isLetter = (c: string): boolean => c >= 'א' && c <= 'ת';
+const mapFinals = (s: string): string => s.replace(/[ךםןףץ]/g, (c) => FINAL_TO_REGULAR[c] ?? c);
 
 /** Split into base letter + following combining marks. Everything else is dropped. Input is NFC-normalized first. */
-export function graphemes(pointed: string): string[] {
-  const out: string[] = [];
-  for (const c of pointed.normalize('NFC')) {
-    if (isLetter(c)) out.push(c);
-    else if (isMark(c) && out.length > 0) out[out.length - 1] += c;
-  }
-  return out;
-}
+export const graphemes = (pointed: string): string[] =>
+  nfc(pointed).replace(/[^\u0591-\u05BD\u05BF-\u05C7\u05D0-\u05EA]/g, '').match(/[\u05D0-\u05EA][^\u05D0-\u05EA]*/g) ?? [];
 
 /** The letter of a grapheme without marks; final forms become regular. */
 export function baseLetter(g: string): string {
-  const letter = [...g.normalize('NFC')].find(isLetter) ?? '';
+  const letter = Array.from(nfc(g)).find(isLetter) ?? '';
   return FINAL_TO_REGULAR[letter] ?? letter;
 }
 
@@ -40,16 +33,12 @@ export function stripMarks(s: string): string {
 
 /** Unpointed text without `!`, bidi marks, spaces, hyphens and maqaf. Final letters are kept. */
 export function plain(s: string): string {
-  return stripMarks(s.normalize('NFC')).replace(/[!‎‏\s\-־]/g, '');
+  return stripMarks(nfc(s)).replace(/[!‎‏\s\-־]/g, '');
 }
 
 /** Split a Pealim root such as `ד־ב־ר`; each radical keeps its letter and shin/sin dot only. */
 export function rootRadicals(pealimRoot: string): string[] {
-  return pealimRoot
-    .normalize('NFC')
-    .split(MAQAF)
-    .map((part) => [...part].filter((c) => isLetter(c) || isShinSinDot(c)).join(''))
-    .filter((r) => r.length > 0);
+  return nfc(pealimRoot).split(MAQAF).map((part) => part.replace(/[^\u05C1\u05C2\u05D0-\u05EA]/g, '')).filter((r) => r !== '');
 }
 
 export function rootKey(pealimRoot: string): string {
@@ -62,7 +51,7 @@ export function rootKey(pealimRoot: string): string {
  * Hebrew presentation forms that have a canonical decomposition (e.g. U+FB2A shin with its dot) into letter + mark.
  * Spaces and every other character are refused.
  */
-const ROOT_KEY_CHARS = /^[\u05D0-\u05EA\u0591-\u05BF\u05C1\u05C2\u05C4\u05C5\u05C7-]+$/u;
+const ROOT_KEY_CHARS = /^[\u0591-\u05BF\u05C1\u05C2\u05C4\u05C5\u05C7\u05D0-\u05EA-]+$/u;
 
 /**
  * The root key of a URL segment, the one validator of the Worker and the client: `דבר`, `ד־ב־ר`, `ד-ב-ר`, a pointed
@@ -70,7 +59,7 @@ const ROOT_KEY_CHARS = /^[\u05D0-\u05EA\u0591-\u05BF\u05C1\u05C2\u05C4\u05C5\u05
  * becomes an alias of a real root.
  */
 export function parseRootKey(segment: string): string | null {
-  const s = segment.normalize('NFC');
+  const s = nfc(segment);
   if (!ROOT_KEY_CHARS.test(s)) return null;
   const key = rootKey(s);
   return key === '' ? null : key;
@@ -83,15 +72,7 @@ export function rootPlain(pealimRoot: string): string {
 const REGULAR_TO_FINAL: Record<string, string> = Object.fromEntries(Object.entries(FINAL_TO_REGULAR).map(([f, r]) => [r, f]));
 
 /** Standard spelling of one plain word: final letters inside become regular, a regular כ/מ/נ/פ/צ at the end becomes final (`דברימ` -> `דברים`). */
-export function withFinalLetters(word: string): string {
-  const chars = [...mapFinals(word)];
-  if (chars.length > 0) chars[chars.length - 1] = REGULAR_TO_FINAL[chars[chars.length - 1]] ?? chars[chars.length - 1];
-  return chars.join('');
-}
-
-export function isHebrew(s: string): boolean {
-  return /[א-ת]/.test(s);
-}
+export const withFinalLetters = (word: string): string => mapFinals(word).replace(/.$/u, (last) => REGULAR_TO_FINAL[last] ?? last);
 
 /** The 22 regular letters, aleph to tav (final forms are not listed). */
-export const LETTERS = [...'אבגדהוזחטיכלמנסעפצקרשת'];
+export const LETTERS = Array.from('אבגדהוזחטיכלמנסעפצקרשת');

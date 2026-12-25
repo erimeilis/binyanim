@@ -5,15 +5,16 @@
   "type": "module",
   "license": "AGPL-3.0-or-later",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "test": "vitest run",
-    "typecheck": "tsc --noEmit",
+    "dev": "cf dev",
+    "build": "cf build",
+    "test": "oxlint && vitest run",
+    "lint": "oxlint",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p test",
     "sync": "tsx scripts/sync/sync.ts",
     "meanings:local": "tsx scripts/sync/fill-local.ts",
-    "db:migrate:local": "wrangler d1 migrations apply binyanim --local",
-    "db:migrate:remote": "wrangler d1 migrations apply binyanim --remote",
-    "deploy": "npm run build && wrangler deploy"
+    "db:migrate:local": "cf d1 migrations apply 20f1b702-45fe-4e6c-ae8a-9e7f40129b24 --local",
+    "db:migrate:remote": "cf d1 migrations apply 20f1b702-45fe-4e6c-ae8a-9e7f40129b24",
+    "deploy": "cf deploy"
   },
   "dependencies": {
     "hono": "^5.0.3",
@@ -22,7 +23,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^1.72.2",
+    "@cloudflare/vite-plugin": "^2.2.3",
     "@cloudflare/workers-types": "^5.20261214.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/better-sqlite3": "^9.6.0",
@@ -31,11 +32,14 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "better-sqlite3": "^13.2.0",
+    "cf": "^1.4.0",
+    "eslint-plugin-react-you-might-not-need-an-effect": "^1.4.1",
+    "oxlint": "^1.99.0",
+    "oxlint-tsgolint": "^7.1.2000",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.16",
     "typescript": "^7.0.2",
     "vite": "^8.4.4",
-    "vitest": "^5.1.2",
-    "wrangler": "^4.175.0"
+    "vitest": "^5.1.2"
   }
 }

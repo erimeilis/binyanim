@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { otherGenderEnding, pluralEnding, usualPlural } from '../../src/shared/plural';
+import { otherGenderEnding, pluralEnding, usualPlural } from '@/src/shared/plural';
 
 describe('plural endings', () => {
   it('names the ending', () => {

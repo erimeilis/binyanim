@@ -6,16 +6,14 @@ import type { Lang } from './lang';
  * is there to explain what the parentheses only hint at. Most others say "(lit.)", "(rare)" or name a preposition.
  */
 export function senses(meaning: string | null, lang: Lang): Set<string> {
-  let text = meaning ?? '';
-  for (let before = ''; before !== text; ) {
-    before = text;
-    text = text.replace(/\([^()]*\)/g, '');
-  }
-  const parts = text.split(/[,;]/).map((s) => s.replace(/\s+/g, ' ').trim().toLowerCase());
+  const parts = withoutParentheses(meaning ?? '').split(/[,;]/).map((s) => s.replace(/\s+/g, ' ').trim().toLowerCase());
   return new Set(parts.map((s) => (lang === 'en' ? s.replace(/^to /, '') : s)).filter((s) => s !== ''));
 }
 
-export const shareSense = (a: string | null, b: string | null, lang: Lang): boolean => {
-  const other = senses(b, lang);
-  return [...senses(a, lang)].some((s) => other.has(s));
-};
+/** A text without what stands in parentheses, and them: the innermost pairs go first, then what they stood in. */
+export function withoutParentheses(text: string): string {
+  const shorter = text.replace(/\([^()]*\)/g, '');
+  return shorter === text ? text : withoutParentheses(shorter);
+}
+
+export const shareSense = (a: string | null, b: string | null, lang: Lang): boolean => !senses(a, lang).isDisjointFrom(senses(b, lang));

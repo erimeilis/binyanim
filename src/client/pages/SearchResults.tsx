@@ -1,117 +1,67 @@
-import { useEffect, useState } from 'react';
-import { fetchSearch } from '../api';
-import { DataLangProvider, useDataLang, useLang, useText } from '../lang';
-import Link from '../components/Link';
-import SearchBox from '../components/SearchBox';
-import type { Lang } from '../../shared/lang';
-import { requestReveal } from '../reveal';
-import { hrefFor, type Route } from '../router';
-import type { SearchHit } from '../../shared/types';
-import { listMeaning } from '../../shared/listMeaning';
+import { fetchSearch } from '@/src/client/api';
+import { DataLangProvider, useLang, useText } from '@/src/client/lang';
+import SearchBox, { type OnResults, type OnSearchDone } from '@/src/client/components/common/SearchBox';
+import { WordGroups } from '@/src/client/components/root/RootWords';
+import WordPanel from '@/src/client/components/root/WordPanel';
+import VerbCard from '@/src/client/components/verb/VerbCard';
+import type { Navigate } from '@/src/client/router';
+import { isVerbHit, type SearchHit, type WordHit } from '@/src/shared/types';
+import { useLoaded } from '@/src/client/useLoaded';
+import { usePageTitle } from '@/src/client/usePageTitle';
 
-interface LoadedHits { q: string; lang: Lang; hits: SearchHit[] }
-
-/**
- * The hits to show, or null while searching. Another query never shows them. A language switch keeps them until the new
- * ones land, or if that fails, by design (no flash): each still opens a real root, in the new language. "Nothing found" is not kept: it
- * says nothing about the new language.
- */
-export function shownHits(loaded: LoadedHits | null, q: string, lang: Lang): SearchHit[] | null {
-  if (loaded?.q !== q || (loaded.lang !== lang && loaded.hits.length === 0)) return null;
-  return loaded.hits;
-}
-
-/** One entry per hit; the link in it covers the whole entry, so all of it can be pressed. */
-function HitList({ hits, navigate }: { hits: SearchHit[]; navigate?: (r: Route) => void }) {
-  const text = useText();
-  const lang = useLang();
-  const written = useDataLang();
-  // Like a search that opens its only root: a matched form is brought into view.
-  const open = navigate && ((to: Route) => {
-    navigate(to);
-    if (to.name === 'root' && to.form) requestReveal(hrefFor(to, lang));
-  });
+/** What a search found: the verbs, then the other words by part of speech, in the panels a root's page has for its words. */
+export function Hits({ hits, navigate }: { hits: readonly SearchHit[]; navigate?: Navigate }) {
+  const text = useText().words;
+  const verbs = hits.filter(isVerbHit);
+  const words = hits.filter((h): h is WordHit => !isVerbHit(h));
   return (
-    <ul className="entries pt-4">
-      {hits.map((h) => (
-        <li key={h.verbId} className="relative transition-colors hover:text-lit has-focus-visible:text-lit">
-          <Link to={{ name: 'root', key: h.key, binyan: h.binyan, slug: h.slug, form: h.matched.slot ?? null }} navigate={open} className="after:absolute after:inset-0 focus-visible:underline focus-visible:outline-none">
-            <span className="text-[1.55rem] leading-snug" dir="rtl" lang="he">
-              {h.lemma}
-            </span>
-          </Link>
-          <span className="text-sm text-muted">
-            {' '}
-            · {text.binyan[h.binyan].name} · {text.search.root}{' '}
-            <span className="text-lg" dir="rtl" lang="he">
-              {h.root}
-            </span>
-          </span>
-          {h.translation && <div lang={written.attr(h)} className="leading-snug">{listMeaning(h.translation, written.of(h))}</div>}
-        </li>
-      ))}
-    </ul>
+    <div className="space-y-5 pt-4">
+      {verbs.length > 0 && (
+        <WordPanel pos="verb" title={text.verbs} count={verbs.length}>
+          {verbs.map((h) => (
+            <VerbCard key={h.verbId} hit={h} navigate={navigate} />
+          ))}
+        </WordPanel>
+      )}
+      <WordGroups words={words} rootOf={(w) => w} navigate={navigate} />
+    </div>
   );
 }
 
 export default function SearchResults({ q, navigate, initialHits, onResults, onDone }: {
   q: string;
-  navigate?: (r: Route) => void;
+  navigate?: Navigate;
   /** Hits the search box already fetched for this q in this language. */
   initialHits?: SearchHit[];
   /** For the page's own search box, shown only while there is no query (the header has none then). */
-  onResults?: (q: string, hits: SearchHit[], lang: Lang) => void;
-  /** For that box: see SearchBox onDone. */
-  onDone?: (hadFocus: boolean, leftPage: boolean) => void;
+  onResults?: OnResults;
+  onDone?: OnSearchDone;
 }) {
   const lang = useLang();
   const text = useText();
-  const [loaded, setLoaded] = useState<LoadedHits | null>(initialHits ? { q, lang, hits: initialHits } : null);
-  const hits = shownHits(loaded, q, lang);
-  const [error, setError] = useState(false);
+  usePageTitle(text.title.search(q));
+  const { data: hits, lang: hitsLang, failed } = useLoaded({ item: q.trim() ? q : null, lang, load: () => fetchSearch(q, lang), known: initialHits });
 
-  useEffect(() => {
-    document.title = text.title.search(q);
-  }, [q, text]);
-
-  useEffect(() => {
-    if (!q.trim()) return;
-    if (initialHits) {
-      setLoaded({ q, lang, hits: initialHits });
-      setError(false);
-      return;
-    }
-    let live = true;
-    setError(false);
-    fetchSearch(q, lang).then(
-      (h) => live && setLoaded({ q, lang, hits: h }),
-      () => live && setError(true),
+  if (!q.trim()) {
+    return (
+      <div className="space-y-4">
+        <h1 className="page-title">{text.search.label}</h1>
+        <p>{text.search.intro}</p>
+        <SearchBox navigate={navigate} onResults={onResults} onDone={onDone} />
+      </div>
     );
-    return () => {
-      live = false;
-    };
-  }, [q, lang, initialHits]);
-
+  }
   return (
     <div className="space-y-4">
-      {!q.trim() && (
-        <>
-          <h1 className="page-title">{text.search.label}</h1>
-          <p>{text.search.intro}</p>
-          <SearchBox navigate={navigate} onResults={onResults} onDone={onDone} />
-        </>
-      )}
-      {q.trim() && (
-        <h1 className="page-title">
-          {text.search.resultsFor} {text.search.quotes[0]}<bdi className="font-normal [overflow-wrap:anywhere]">{q}</bdi>{text.search.quotes[1]}
-        </h1>
-      )}
-      {q.trim() && hits === null && !error && <p role="status">{text.search.searching}</p>}
-      {error && <p role="alert" className="text-danger">{text.search.failed}</p>}
+      <h1 className="page-title">
+        {text.search.resultsFor} {text.search.quotes[0]}<bdi className="font-normal [overflow-wrap:anywhere]">{q}</bdi>{text.search.quotes[1]}
+      </h1>
+      {!hits && !failed && <output className="block">{text.search.searching}</output>}
+      {failed && <p role="alert" className="text-danger">{text.search.failed}</p>}
       {hits && hits.length === 0 && <p>{text.search.none}</p>}
       {hits && hits.length > 0 && (
-        <DataLangProvider lang={loaded!.lang}>
-          <HitList hits={hits} navigate={navigate} />
+        <DataLangProvider lang={hitsLang}>
+          <Hits hits={hits} navigate={navigate} />
         </DataLangProvider>
       )}
     </div>

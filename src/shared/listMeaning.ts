@@ -1,4 +1,5 @@
 import type { Lang } from './lang';
+import { withoutParentheses } from './senses';
 
 /**
  * A meaning for a compact list (roots browser, search results, menorah arms): the infinitive "to" that opens each
@@ -9,25 +10,7 @@ import type { Lang } from './lang';
  */
 export function listMeaning(meaning: string, lang: Lang = 'en'): string {
   if (lang !== 'en') return meaning;
-  let out = '';
-  let depth = 0;
-  let senseStart = true;
-  for (let i = 0; i < meaning.length; i++) {
-    const ch = meaning[i];
-    if (senseStart && depth === 0) {
-      const lead = /^\s*to\s+/i.exec(meaning.slice(i));
-      if (lead) {
-        out += lead[0].slice(0, lead[0].search(/\S/));
-        i += lead[0].length - 1;
-        senseStart = false;
-        continue;
-      }
-      if (!/\s/.test(ch)) senseStart = false;
-    }
-    if (ch === '(') depth++;
-    else if (ch === ')') depth = Math.max(0, depth - 1);
-    else if (depth === 0 && (ch === ',' || ch === ';')) senseStart = true;
-    out += ch;
-  }
-  return out;
+  return meaning.replace(/(^|[,;])(\s*)to\s+/gi, (whole, separator: string, space: string, at: number) =>
+    // An open parenthesis before it that nothing has closed: this "to" is in an explanation.
+    withoutParentheses(meaning.slice(0, at)).includes('(') ? whole : separator + space);
 }

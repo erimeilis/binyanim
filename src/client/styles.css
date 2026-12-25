@@ -46,6 +46,7 @@
     --r2-large: #e06500;
     --r3: #007c5b;
     --r4: #b34481;
+    --verb: #be123c;
     --noun: #1d4ed8;
     --adjective: #bc4d00;
     --adverb: #047857;
@@ -90,6 +91,7 @@
     --r2-large: #ffab70;
     --r3: #57d6ac;
     --r4: #f6a1cc;
+    --verb: #fda4af;
     --noun: #93c5fd;
     --adjective: #fcd34d;
     --adverb: #6ee7b7;
@@ -991,7 +993,7 @@
     background: var(--active);
   }
 
-  .tone > h3 {
+  .tone > :is(h2, h3) {
     color: var(--tone);
   }
 

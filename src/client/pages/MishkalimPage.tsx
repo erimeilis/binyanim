@@ -1,14 +1,15 @@
-import { useEffect, useState, type CSSProperties } from 'react';
-import { ACTION_NOUN_PATTERN } from '../../../content/mishkalim';
-import { FAMILIES, SHAPES, type Family, type Shape } from '../../../content/shapes';
-import { fetchShapeCounts } from '../api';
-import HebrewInText from '../components/HebrewInText';
-import Link from '../components/Link';
-import Wheel, { FAMILY_TONE } from '../components/Wheel';
-import { useText } from '../lang';
-import type { Navigate } from '../router';
-import type { ShapeCounts } from '../../shared/types';
-import { useMedia } from '../useMedia';
+import { actionNounBinyan } from '@/content/mishkalim';
+import { FAMILIES, familyById, SHAPES, type Family, type Shape } from '@/content/shapes';
+import { fetchShapeCounts } from '@/src/client/api';
+import HebrewInText from '@/src/client/components/common/HebrewInText';
+import Link from '@/src/client/components/common/Link';
+import Wheel, { familyTone } from '@/src/client/components/diagrams/Wheel';
+import { useText } from '@/src/client/lang';
+import type { Navigate } from '@/src/client/router';
+import type { ShapeCounts } from '@/src/shared/types';
+import { useLoaded } from '@/src/client/useLoaded';
+import { useMedia } from '@/src/client/useMedia';
+import { usePageTitle } from '@/src/client/usePageTitle';
 
 /** Below this width the wheel draws its inner ring alone and the other patterns follow as lists. */
 const NARROW = '(max-width: 64rem)';
@@ -35,14 +36,14 @@ function OuterLists({ groups, counts, navigate }: { groups: typeof OUTER; counts
               <>
                 {' · '}
                 <bdi dir="rtl" lang="he" className="text-[1.15em] leading-none">
-                  {FAMILIES.find((f) => f.id === family)!.hebrew}
+                  {familyById(family).hebrew}
                 </bdi>
               </>
             )}
           </h2>
           <ul className="flex flex-wrap gap-x-7 gap-y-3">
             {shapes.map((s) => {
-              const binyan = s.nouns.map((key) => ACTION_NOUN_PATTERN[key]).find((b) => b !== undefined);
+              const binyan = actionNounBinyan(s);
               const words = counts?.[s.id]?.words;
               return (
                 <li key={s.id}>
@@ -84,7 +85,7 @@ export function MishkalimContent({ counts, failed = false, narrow = false, navig
         // so the colour is not the only thing that ties a name to its part of the wheel.
         <ul className="wheel-legend flex flex-wrap justify-center gap-x-5 gap-y-1 text-sm text-muted">
           {FAMILIES.map((f) => (
-            <li key={f.id} className="flex items-center gap-2" style={{ '--tone': `var(${FAMILY_TONE[f.id]})` } as CSSProperties}>
+            <li key={f.id} className="flex items-center gap-2" style={familyTone(f.id)}>
               <i aria-hidden="true" />
               <bdi dir="rtl" lang="he" className="text-ink">{f.hebrew}</bdi>
               {t.family[f.id]}
@@ -120,24 +121,7 @@ export function MishkalimContent({ counts, failed = false, narrow = false, navig
 export default function MishkalimPage({ navigate }: { navigate?: Navigate }) {
   const text = useText();
   const narrow = useMedia(NARROW);
-  const [counts, setCounts] = useState<ShapeCounts>();
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    document.title = text.title.mishkalim;
-  }, [text]);
-
-  // The counts are the same in every language: one request for the life of the page.
-  useEffect(() => {
-    let live = true;
-    fetchShapeCounts().then(
-      (c) => live && setCounts(c),
-      () => live && setFailed(true),
-    );
-    return () => {
-      live = false;
-    };
-  }, []);
-
+  usePageTitle(text.title.mishkalim);
+  const { data: counts, failed } = useLoaded({ item: 'counts', load: fetchShapeCounts });
   return <MishkalimContent counts={counts} failed={failed} narrow={narrow} navigate={navigate} />;
 }

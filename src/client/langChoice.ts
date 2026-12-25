@@ -1,20 +1,8 @@
-import type { Lang } from '../shared/lang';
+import type { Lang } from '@/src/shared/lang';
+import { store, stored } from './storage';
 
 const KEY = 'lang';
 
 /** The language the visitor last chose with the switcher; null when none is stored or storage is blocked. */
-export function storedLang(): string | null {
-  try {
-    return window.localStorage.getItem(KEY);
-  } catch {
-    return null;
-  }
-}
-
-export function storeLang(lang: Lang): void {
-  try {
-    window.localStorage.setItem(KEY, lang);
-  } catch {
-    // The switch itself still works when storage is unavailable.
-  }
-}
+export const storedLang = (): string | null => stored(KEY);
+export const storeLang = (lang: Lang): void => store(KEY, lang);

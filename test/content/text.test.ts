@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { SLOTS } from '../../content/endings';
-import { FAMILIES, SHAPES } from '../../content/shapes';
-import { noteText, personLabel, slotLabel, TEXT } from '../../content/text';
-import { flatten } from '../helpers/flatten';
+import { SLOTS } from '@/content/endings';
+import { FAMILIES, SHAPES } from '@/content/shapes';
+import { noteText, personLabel, slotLabel, TEXT } from '@/content/text';
+import { flatten } from '@/test/helpers/flatten';
 
 const keys = (lang: 'en' | 'uk' | 'ro') => flatten({ ...TEXT[lang], notes: {} }).map(([k]) => k).sort();
 
@@ -45,9 +45,10 @@ describe('dictionaries', () => {
     for (const [k, v] of flatten(TEXT.ro)) expect(v, k).not.toMatch(/[şţ\u0400-\u04FF]/i);
   });
   it('agree nouns and adjectives with their count', () => {
-    expect([1, 2, 5, 11, 21].map(TEXT.uk.count.roots)).toEqual(['1 корінь', '2 корені', '5 коренів', '11 коренів', '21 корінь']);
-    expect([1, 2, 19, 20].map(TEXT.ro.count.roots)).toEqual(['1 rădăcină', '2 rădăcini', '19 rădăcini', '20 de rădăcini']);
-    expect([1, 2, 1819].map(TEXT.en.count.roots)).toEqual(['1 root', '2 roots', '1,819 roots']);
+    const [en, uk, ro] = [TEXT.en, TEXT.uk, TEXT.ro].map(({ count }) => (n: number) => `${count.number(n)} ${count.rootsWord(n)}`);
+    expect([1, 2, 5, 11, 21].map(uk)).toEqual(['1 корінь', '2 корені', '5 коренів', '11 коренів', '21 корінь']);
+    expect([1, 2, 19, 20].map(ro)).toEqual(['1 rădăcină', '2 rădăcini', '19 rădăcini', '20 de rădăcini']);
+    expect([1, 2, 1819].map(en)).toEqual(['1 root', '2 roots', '1,819 roots']);
     expect([1, 3, 7].map(TEXT.uk.roots.productive)).toEqual(['продуктивний', 'продуктивні', 'продуктивних']);
   });
   it('label every slot', () => {

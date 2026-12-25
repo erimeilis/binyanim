@@ -1,10 +1,10 @@
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { TEXT } from '../../content/text';
-import { LangProvider } from '../../src/client/lang';
-import ShapePage, { ShapeContent } from '../../src/client/pages/ShapePage';
-import type { Lang } from '../../src/shared/lang';
-import type { ShapeView, ShapeWord } from '../../src/shared/types';
+import { TEXT } from '@/content/text';
+import { LangProvider } from '@/src/client/lang';
+import ShapePage, { ShapeContent } from '@/src/client/pages/ShapePage';
+import type { Lang } from '@/src/shared/lang';
+import type { ShapeView, ShapeWord } from '@/src/shared/types';
 
 const esc = (s: string): string =>
   s.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#x27;' })[ch]!);

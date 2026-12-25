@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { EMPTY_WORD_PAGE, parseWordPage } from '../../scripts/sync/word-page';
+import { EMPTY_WORD_PAGE, parseWordPage } from '@/scripts/sync/word-page';
 
 const page = (slug: string) => parseWordPage(readFileSync(`test/fixtures/word-${slug}.html`, 'utf8'));
 
